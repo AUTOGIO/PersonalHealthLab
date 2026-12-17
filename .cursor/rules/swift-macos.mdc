@@ -1,0 +1,31 @@
+---
+description: Build, test, and install rules for native Swift/SwiftUI macOS apps on this Mac mini M6.
+globs: **/*.swift, Package.swift, **/*.entitlements, **/Info.plist
+alwaysApply: false
+---
+
+# Swift macOS apps
+
+Target: this Mac only (Apple silicon, arm64). No iOS, Intel, or cross-platform layers.
+
+## Code
+- Swift 6 language mode with strict concurrency. Fix data-race errors; do not silence them with `@unchecked Sendable` or `nonisolated(unsafe)` without stating why.
+- SwiftUI with Observation (`@Observable`). UI state on `@MainActor`.
+- Apple frameworks only. Adding a Swift package dependency needs my approval first.
+- Log with `os.Logger` (subsystem = bundle ID, category = feature), not `print`.
+- Every privacy-protected API (Calendar, Reminders, Contacts, Photos, camera, microphone, files outside the sandbox) gets its Info.plist usage string in the same change.
+
+## Project files
+- Never hand-edit `project.pbxproj`. Put new files in folders Xcode already syncs; if a file must be added to the project another way, stop and ask.
+- Rename or move targets, schemes, and the project only through Xcode, not with shell commands.
+
+## Verify every change
+- Use the build and test commands in the repo's AGENTS.md or README.md. If none are listed: `swift build` and `swift test` (SPM), or `xcodebuild -scheme <Scheme> -destination 'platform=macOS,arch=arm64' build test`.
+- New tests use Swift Testing (`import Testing`, `@Test`, `#expect`). Keep existing XCTest tests as they are.
+- Report the result line of each command. A change is not done while either fails.
+
+## Install
+- Local use only: sign to run locally (ad-hoc). No Developer ID, notarization, or sandbox changes unless I ask.
+- Build Release. Copy the .app to /Applications only after I confirm.
+- First move the existing .app to /Users/mac_mini/Backups/apps/<name>-YYYY-MM-DD.app. That is the rollback.
+- Do not change signing, entitlements, or keychain items without asking.

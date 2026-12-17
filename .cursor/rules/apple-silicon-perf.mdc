@@ -1,0 +1,41 @@
+---
+description: Apple silicon performance rules for Swift, Metal, and C-family code on macOS 27 (engine choice, QoS, threading, memory, Core ML / Core AI). Based on Apple's Apple silicon, Core ML, and Core AI documentation.
+globs: **/*.swift, **/*.metal, **/*.h, **/*.c, **/*.cpp, **/*.m, **/*.mm, Package.swift
+alwaysApply: false
+---
+
+# Apple silicon performance
+
+Measure before optimizing. Hardware facts are in User Rules (This Mac).
+
+## Choose the engine
+- **Scalar Swift** for ordinary code: SwiftUI, I/O, business logic, small collections.
+- **Accelerate** (vDSP, vImage, BLAS/LAPACK, BNNS) for vector math, signal, image, and linear algebra, before hand-written loops or Metal.
+- **Metal** only for large, arithmetic-heavy parallel work. GPU dispatch has fixed overhead, so small or low-intensity work stays on the CPU.
+- **Neural networks:** Core AI (`.aimodel`) when the deployment target is macOS 27+. Core ML for tree and tabular models, existing `.mlpackage` models, and any target below macOS 27.
+- Do not force Accelerate or Metal into I/O or text-processing code.
+
+## CPU and threads
+- Give every queue and `Task` an explicit QoS: `.userInteractive`, `.userInitiated`, `.utility`, or `.background`. QoS decides whether work runs on Performance or Efficiency cores.
+- No spin locks, busy-wait loops, `sched_yield`, or `pthread_yield_np`. Use `Mutex` (Synchronization), `os_unfair_lock`, actors, or semaphores.
+- `DispatchQueue.concurrentPerform`: use at least 3× as many iterations as active cores so work balances across core types.
+- Build native arm64 only. No Rosetta assumptions.
+- Convert `mach_absolute_time` ticks with `mach_timebase_info`, or use `ContinuousClock`. A tick is not a nanosecond on Apple silicon.
+
+## Memory
+- Unified memory: Metal buffers use `.storageModeShared`. Do not copy between CPU and GPU without a reason.
+- Reuse model input and output buffers; prefer `CVPixelBuffer` / IOSurface-backed buffers so the Neural Engine and GPU avoid copies.
+
+## Core ML / Core AI
+- Load a model once and keep it (stored or `lazy` property, or an actor). Never reload it per prediction.
+- Load off the main thread. Core ML: `MLModel.load(contentsOf:configuration:)`. Core AI: `AIModel(contentsOf:options:)`; ship AOT-compiled `.aimodelc` where possible to avoid on-device specialization cost.
+- Core ML: set `MLModelConfiguration.computeUnits` on purpose: `.all` (default), `.cpuAndNeuralEngine` to leave the GPU for rendering, `.cpuOnly` only for debugging.
+- Core AI: `SpecializationOptions(preferredComputeUnitKind:)` is a preference, not a guarantee; the runtime decides.
+- Check where operations actually run: `MLComputePlan` for Core ML, Core AI Debugger / Xcode Core AI tools for Core AI. Do not assume the Neural Engine.
+- macOS 27: Neural Engine memory is attributed to the app process, not the system. Budget for it and test against memory limits.
+- Do not assume Neural Engine work runs while the app is in the background; verify on device.
+- Vision: change a request's compute device (`setComputeDevice(_:for:)`) only when profiling shows a need.
+
+## Verify
+- Profile with Instruments: Time Profiler or CPU Counters for CPU work; the Core ML or Core AI template for models (`xcrun xctrace record --template '<name>'`; list names with `xcrun xctrace list templates`).
+- Report before/after numbers for any optimization.

@@ -1,0 +1,39 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.DerivedData/
+build/
+*.xcresult
+
+# macOS
+.DS_Store
+
+# SwiftData and SQLite stores
+*.store
+*.store-shm
+*.store-wal
+*.sqlite*
+
+# Real health exports stay out of git.
+# The Phase 1 fixture is synthetic_apple_health_export.xml so these names do not hide it.
+export.xml
+export_cda.xml
+*.gpx
+electrocardiograms/
+personal_health_data/
+
+# Images outside the asset catalog and docs/
+*.png
+*.jpg
+*.jpeg
+!PersonalHealthLab/Assets.xcassets/**/*.png
+!PersonalHealthLab/Assets.xcassets/**/*.jpg
+!PersonalHealthLab/Assets.xcassets/**/*.jpeg
+!docs/**/*.png
+!docs/**/*.jpg
+!docs/**/*.jpeg
+
+# Cursor workspace rules are tracked; the rest of the local .cursor folder is not.
+.cursor/*
+!.cursor/rules/
