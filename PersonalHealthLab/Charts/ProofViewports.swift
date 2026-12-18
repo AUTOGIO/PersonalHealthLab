@@ -45,7 +45,7 @@ private struct LinkedTrends: View {
         let sample = selection.flatMap { series.nearest(to: $0) } ?? series.points.last
         return VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text(series.displayName).font(.headline).help(series.sourceInfo)
+                Text(series.displayName).font(.headline).metricHover(series.sourceInfo)
                 Spacer()
                 if let sample {
                     Text(sample.value.formatted(.number.precision(.fractionLength(1))) + " " + series.unit)
@@ -75,9 +75,9 @@ private struct LinkedTrends: View {
                 .chartPlotStyle { $0.background(tint.opacity(0.035)) }
                 .chartXAxis { nightAxis }
                 .chartYAxis { valueAxis }
-                .frame(height: 146)
+                .frame(height: 146).metricHover(series.sourceInfo)
             } else {
-                Text("No samples available").foregroundStyle(.secondary).frame(height: 146)
+                Text("No samples available").foregroundStyle(.secondary).frame(height: 146).metricHover(series.sourceInfo)
             }
         }
     }
@@ -140,7 +140,7 @@ struct SleepRecoveryScatterViewport: View, Viewport {
                 .symbolSize(size)
                 .foregroundStyle(theme.ink)
             }
-            .frame(height: 330)
+            .frame(height: 330).metricHover(MetricOrigin.simulated)
             HStack {
                 Text("Point size").font(.caption)
                 Slider(value: $size, in: 0.015...0.09).accessibilityLabel("Point size")

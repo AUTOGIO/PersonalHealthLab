@@ -39,7 +39,7 @@ struct ContentView: View {
                 }
                 .navigationTitle(appState.workspace.title)
                 .background(Color.black)
-                .preferredColorScheme(.dark)
+                .sourceOverlay().preferredColorScheme(.dark)
         }
         .frame(minWidth:1160,minHeight:580)
         .inspector(isPresented: $appState.inspectorPresented) {

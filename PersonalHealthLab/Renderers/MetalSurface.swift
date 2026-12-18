@@ -174,6 +174,7 @@ private struct MetalPlot:NSViewRepresentable {
 }
 
 struct SurfacePanel:View {
+    let provenance:String
     @AppStorage("plotTheme") private var theme = PlotTheme.ocean
 
     let samples:[SIMD3<Float>]
@@ -216,6 +217,7 @@ struct SurfacePanel:View {
                         state = value.translation
                     }.onEnded { g in yaw += g.translation.width/125; tilt += g.translation.height/125 })
                 }
+                .metricHover(provenance)
             HStack {
                 Label("Zoom",systemImage:"magnifyingglass")
                 Slider(value:$zoom,in:0.6...3)

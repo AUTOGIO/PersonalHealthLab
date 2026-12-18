@@ -89,7 +89,7 @@ struct BloodTestsView:View {
                                         cursor = nil
                                     } label: {
                                         VStack(alignment:.leading,spacing:5) {
-                                            Text(String(test.dropFirst(9))).help(entries(test).isEmpty ? "Lab order only • No result" : MetricOrigin.lab).font(.headline).multilineTextAlignment(.leading)
+                                            Text(String(test.dropFirst(9))).metricHover(entries(test).isEmpty ? "Lab order only • No result" : MetricOrigin.lab).font(.headline).multilineTextAlignment(.leading)
                                             HStack {
                                                 Text(String(test.prefix(8))).monospacedDigit()
                                                 Spacer()
@@ -105,7 +105,7 @@ struct BloodTestsView:View {
                     Divider()
                     ScrollView {
                         VStack(alignment:.leading,spacing:15) {
-                            Text(String(current.dropFirst(9))).font(.title2.bold()).help(rows.isEmpty ? "Lab order only • No result" : MetricOrigin.lab)
+                            Text(String(current.dropFirst(9))).font(.title2.bold()).metricHover(rows.isEmpty ? "Lab order only • No result" : MetricOrigin.lab)
                             Text("Code \(code)  •  Local entries  •  All dates").font(.caption).foregroundStyle(.secondary)
                             entryForm
                             if !rows.isEmpty { history }
@@ -169,14 +169,14 @@ struct BloodTestsView:View {
                     PointMark(x:.value("Date",r.collectedAt),y:.value("Value",v)).foregroundStyle(.mint)
                 }
                 if let cursor, r === points.first { RuleMark(x:.value("Cursor",cursor)).foregroundStyle(.orange) }
-            }.help(MetricOrigin.lab).chartXSelection(value:$cursor).frame(height:170)
+            }.metricHover(MetricOrigin.lab).chartXSelection(value:$cursor).frame(height:170)
             if let cursor, let r = points.min(by:{ abs($0.collectedAt.timeIntervalSince(cursor)) < abs($1.collectedAt.timeIntervalSince(cursor)) }) {
                 Text(r.collectedAt.formatted(date:.abbreviated,time:.omitted) + " · " + String(r.value ?? 0) + " " + r.unit)
             }
             ForEach(rows) { r in
                 HStack {
                     Text(r.collectedAt.formatted(date:.abbreviated,time:.omitted))
-                    Text(String(r.analyte.dropFirst(9))).help(MetricOrigin.lab)
+                    Text(String(r.analyte.dropFirst(9))).metricHover(MetricOrigin.lab)
                     Spacer()
                     Text(r.value.map { String($0) } ?? "—").monospacedDigit()
                     Text(r.unit)

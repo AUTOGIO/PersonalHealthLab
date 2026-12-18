@@ -96,7 +96,7 @@ private struct BiomarkerCard:View {
         let focus = cursor.flatMap { t in samples.min { abs($0.date.timeIntervalSince(t)) < abs($1.date.timeIntervalSince(t)) } } ?? samples.last
         VStack(alignment:.leading,spacing:9) {
             Text(series.fake ? "FAKE • SIMULATED • NO SAVED RESULT" : "SAVED • BLOOD TESTS").font(.caption.bold()).foregroundStyle(tint)
-            Text(series.title).font(.headline).help(series.fake ? MetricOrigin.simulated : MetricOrigin.lab)
+            Text(series.title).font(.headline).metricHover(series.fake ? MetricOrigin.simulated : MetricOrigin.lab)
             if let focus {
                 HStack {
                     Text(focus.value.formatted(.number.precision(.fractionLength(0...8))) + " " + series.id.unit).font(.title3.bold().monospacedDigit())
@@ -115,7 +115,7 @@ private struct BiomarkerCard:View {
                         }
                     }
                     if cursor != nil { RuleMark(x:.value("Selected",focus.date)).foregroundStyle(.white.opacity(0.5)) }
-                }.chartXAxis(series.fake ? .hidden : .automatic).chartXSelection(value:$cursor).frame(height:148)
+                }.chartXAxis(series.fake ? .hidden : .automatic).chartXSelection(value:$cursor).frame(height:148).metricHover(series.title + "\n" + (series.fake ? MetricOrigin.simulated : MetricOrigin.lab))
                 Text(series.fake ? "FAKE • Illustrative shape only. No medical units." : "\(samples.count) result(s) • Drag to inspect • No simulated points")
                     .font(.caption).foregroundStyle(series.fake ? tint : .secondary)
             } else {

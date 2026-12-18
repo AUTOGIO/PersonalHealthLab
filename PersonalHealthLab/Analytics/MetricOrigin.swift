@@ -5,7 +5,10 @@ nonisolated enum MetricOrigin {
     static let lab = "Source: saved Blood Tests record. Manual entry or document OCR • original method unavailable."
 
     static func label(_ source: String, _ device: String) -> String {
-        let app = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        func masked(_ text: String) -> String {
+            text.replacingOccurrences(of: #"[^\s@]+@[^\s@’']+"#, with: "Private", options: .regularExpression)
+        }
+        let app = masked(source).trimmingCharacters(in: .whitespacesAndNewlines)
         var model = device.trimmingCharacters(in: .whitespacesAndNewlines)
         if let start = model.range(of: "name:", options: .caseInsensitive) {
             model = String(model[start.upperBound...].prefix { $0 != "," && $0 != ">" })
@@ -14,6 +17,7 @@ nonisolated enum MetricOrigin {
             model = ""
         }
         if model == "Watch" && device.contains("manufacturer:Apple") { model = "Apple Watch" }
+        model = masked(model)
         let parts = [app, model == app ? "" : model].filter { !$0.isEmpty }
         return parts.isEmpty ? "Unknown recorder" : parts.joined(separator: " · ")
     }

@@ -113,3 +113,11 @@ StoreSnapshot builds an in-memory index from metric and local day to a set of so
 Trend headers aggregate distinct recorders across the visible period. The inspector and table resolve one day. A baseline uses the preceding 28 days. Pair and triple tooltips intersect the input dates before resolving the contributing recorders for each input. The terrain header summarizes the available series. Use individual matrix cells for exact pair coverage.
 
 For a new derived chart, supply the input metric names and the dates used by the calculation to HealthTerminal.inputs. Add the definition, declared sources and formula to the metric registry. For a new numeric input register its series name, unit and aggregation rule. Test with multiple sources and one recording outside the selected period.
+
+### Hover rendering and chart scale
+
+The detail workspace owns a transient source card. Each target has an identity, so a delayed exit from an adjacent target cannot clear the current one. Continuous hover updates the source without intercepting gestures. The chart also exposes its source as an accessibility hint. The Metal renderer attaches the target above the rotation gesture layer. Surface, Wireframe and Points use the same input attribution.
+
+Source display labels mask email addresses. Recorder names may still contain personal names. Treat screenshots as private. This display formatting leaves stored observations unchanged.
+
+The two-dimensional scatter view lets Swift Charts infer both domains without requiring zero. Points and Pearson calculations still use the same matched dates. Axis limits can vary with timeframe and pair. Read the values from the axes before comparing the apparent spread across panels.

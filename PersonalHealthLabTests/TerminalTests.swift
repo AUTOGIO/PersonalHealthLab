@@ -232,3 +232,14 @@ extension TerminalTests {
         #expect(MetricOrigin.label("", "") == "Unknown recorder")
     }
 }
+
+extension TerminalTests {
+    @Test func hoverLabelsMaskEmailAddresses() {
+        let result = MetricOrigin.label("sample@example.org’s iPhone", "<HKDevice name:Watch, manufacturer:Apple Inc., identifier:x>")
+        #expect(!result.contains("@"))
+        #expect(!result.contains("sample"))
+        #expect(result.contains("Apple Watch"))
+        #expect(result.contains("iPhone"))
+        #expect(!MetricOrigin.label("Sensor", "name:test@example.org, identifier:abc").contains("@"))
+    }
+}

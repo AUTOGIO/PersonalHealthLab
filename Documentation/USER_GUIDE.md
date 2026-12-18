@@ -145,3 +145,9 @@ Hold the pointer over a metric title or trend. The tooltip lists the source apps
 Hover over Pearson r, a matrix cell or the 3D matched-days heading to see the inputs for shared dates. The Metric Library describes possible sources and the registered formula. A catalog entry alone cannot establish which device recorded a particular value.
 
 FAKE previews have no physical recorder. Saved blood tests identify the local record. The current lab schema does not distinguish manual typing from OCR. The ECG source is the Lead I CSV.
+
+### Hover directly on a graph
+
+Move the pointer over the plot itself. The **Metric sources** card appears at the top right and leaves the chart available for dragging. On a 3D plot, try Surface, Wireframe and Points. The source stays the same across modes. Move away to dismiss the card.
+
+Scatter axes fit the observed values and can start above zero. Check the tick labels before comparing two dashboards. A larger visual gap can reflect a narrower axis range.
