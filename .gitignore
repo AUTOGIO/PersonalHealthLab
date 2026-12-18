@@ -41,3 +41,6 @@ personal_health_data/
 # Local practice builds and historical output copies
 /Practice/**/*.app/
 /Documentation/Archive/CODEX_output/
+
+# Private illustrated guide and local screenshots
+/Documentation/screenshots_app_health/

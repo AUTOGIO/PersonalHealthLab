@@ -1,0 +1,120 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+nonisolated enum LocalDay {
+    static func key(_ day:Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier:.gregorian)
+        f.locale = Locale(identifier:"en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from:day)
+    }
+}
+
+nonisolated enum TherapyFile {
+    static let header = "date,usage_h,ahi_events_h,pressure_cmH2O,leak_L_min"
+    static let names = ["Usage","AHI","Pressure","Leak"]
+    static func parse(_ text:String) throws -> [String:[String:Double]] {
+        let lines = text.split(whereSeparator:\.isNewline)
+        guard lines.count > 1, lines.first == Substring(header) else { throw CocoaError(.fileReadCorruptFile) }
+        var result = [String:[String:Double]]()
+        let f = DateFormatter()
+        f.locale = Locale(identifier:"en_US_POSIX")
+        f.calendar = Calendar(identifier:.gregorian)
+        f.dateFormat = "yyyy-MM-dd"
+        for line in lines.dropFirst() {
+            let fields = line.split(separator:",",omittingEmptySubsequences:false).map(String.init)
+            let day = fields[0]
+            guard fields.count == 5, let d = f.date(from:day), f.string(from:d) == day,
+                  result["Usage"]?[day] == nil else { throw CocoaError(.fileReadCorruptFile) }
+            for (i,name) in names.enumerated() {
+                guard let v = Double(fields[i+1]), v.isFinite, v >= 0, i != 0 || v <= 24 else { throw CocoaError(.fileReadCorruptFile) }
+                result[name,default:[:]][day] = v
+            }
+        }
+        return result
+    }
+}
+
+struct TherapyDashboard:View {
+    let timeframe:Timeframe
+    @AppStorage("therapy-v1") private var data = Data()
+    @State private var picking = false
+    @State private var confirming = false
+    @State private var pending:Data?
+    @State private var error = ""
+    var body:some View {
+        let series = (try? JSONDecoder().decode([String:[String:Double]].self,from:data)) ?? [:]
+        VStack(alignment:.leading) {
+            HStack {
+                Button("Import CPAP CSV") { picking = true }
+                Text(series.isEmpty ? "FAKE preview" : "\(series["Usage"]?.count ?? 0) imported days")
+                Text(error).foregroundStyle(.orange)
+            }
+            Text(TherapyFile.header).font(.caption.monospaced()).textSelection(.enabled)
+            HealthTerminal(snapshot:HealthSnapshot(series:series,ecgs:[:]),page:.therapy,timeframe:timeframe)
+                .id(data).id(timeframe.rawValue)
+        }.padding()
+        .fileImporter(isPresented:$picking,allowedContentTypes:[.commaSeparatedText]) { result in
+            do {
+                let url = try result.get()
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                let parsed = try TherapyFile.parse(String(contentsOf:url,encoding:.utf8))
+                pending = try JSONEncoder().encode(parsed)
+                confirming = true
+                error = ""
+            } catch { self.error = "Check header, ISO dates, duplicates and four nonnegative values." }
+        }.confirmationDialog("Replace the CPAP series with the selected daily file?",isPresented:$confirming) {
+            Button("Use CSV") { if let pending { data = pending } }
+            Button("Cancel",role:.cancel) {}
+        }
+    }
+}
+
+nonisolated final class TypeInventory:NSObject,XMLParserDelegate {
+    var counts = [String:Int]()
+    func parser(_ parser:XMLParser,didStartElement elementName:String,namespaceURI:String?,qualifiedName:String?,attributes attrs:[String:String]) {
+        if elementName == "Record", let type = attrs["type"], AppleHealthTypeMap.metricID(for:type) == nil {
+            counts[type + " · " + (attrs["unit"] ?? "no unit"),default:0] += 1
+        }
+    }
+    static func read(_ url:URL) throws -> [String:Int] {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let reader = TypeInventory()
+        guard let parser = XMLParser(contentsOf:url) else { throw CocoaError(.fileReadUnknown) }
+        parser.delegate = reader
+        parser.shouldResolveExternalEntities = false
+        guard parser.parse() else { throw CocoaError(.fileReadCorruptFile) }
+        return reader.counts
+    }
+}
+
+struct InventoryPanel: View {
+    @State private var picking = false
+    @State private var busy = false
+    @State private var counts = [String:Int]()
+    @State private var message = ""
+    var body: some View {
+        VStack(alignment:.leading) {
+            Button("Inventory unsupported XML types…") { picking = true }.disabled(busy)
+            Text(message)
+            ForEach(counts.keys.sorted { counts[$0,default:0] > counts[$1,default:0] },id:\.self) { key in
+                Text("\(counts[key,default:0])   \(key)").textSelection(.enabled)
+            }
+        }.fileImporter(isPresented:$picking,allowedContentTypes:[.xml]) { result in
+            guard let url = try? result.get() else { return }
+            busy = true
+            counts = [:]
+            message = "Scanning without importing…"
+            Task {
+                defer { busy = false }
+                do {
+                    counts = try await Task.detached { try TypeInventory.read(url) }.value
+                    message = "\(counts.values.reduce(0,+)) unsupported records in this file"
+                } catch { message = "Unable to scan this XML." }
+            }
+        }
+    }
+}

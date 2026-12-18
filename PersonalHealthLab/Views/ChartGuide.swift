@@ -33,7 +33,7 @@ struct ChartGuide: View {
             "Resting HR":"Heart rate at rest", "Sleep":"Time asleep by wake day",
             "Core":"Time in core sleep", "Deep":"Time in deep sleep", "REM":"Time in REM sleep",
             "Respiration":"Breaths per minute", "SpO₂":"Blood oxygen saturation",
-            "Disturbances":"Reported breathing disturbances", "Exercise":"Total exercise minutes",
+            "Disturbances":"Estimated sleep breathing disturbances per hour • separate from AHI", "Exercise":"Total exercise minutes",
             "Power":"Recorded power output", "VO₂ max":"Estimated maximum oxygen uptake per kilogram",
             "Body mass":"Body weight", "Systolic":"Upper blood pressure reading",
             "Diastolic":"Lower blood pressure reading", "AHI":"Breathing events per hour",

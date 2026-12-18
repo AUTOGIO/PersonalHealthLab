@@ -27,13 +27,13 @@ The terminal reads a dated snapshot. For stored numeric samples, the Mac's local
 | Overview | HRV in ms, resting heart rate and pulse in bpm, sleep in hours, oxygen saturation in %, exercise in minutes | Inspect the shared cursor across cards. In the alternate overview the linked traces show individual samples and the 3D scatter shows nights. |
 | Sleep | Total, deep, core and REM hours, HRV in ms | Compare duration with variability. Stage hours are components of sleep. Adding total sleep to the stages double counts time. |
 | Cardio | Pulse and resting rate in bpm, HRV in ms, mass in kg, systolic and diastolic readings in mmHg | HRV is the recorded SDNN measurement. Its daily mean is different from computing an SD across daily pulse values. |
-| Respiratory | SpO₂ in %, respiratory rate in breaths/min, reported disturbances in count units | The disturbance series follows the numeric mean rule. The chart does not accumulate a nightly event total. |
+| Respiratory | SpO₂ in %, respiratory rate in breaths/min, estimated breathing disturbances in events/h | The disturbance series follows the numeric mean rule. The chart does not accumulate a nightly event total. |
 | Training | Exercise in min, pulse in bpm, HRV in ms, power in W, estimated VO₂ max in mL/kg/min | Power shows the mean of recorded samples. It does not integrate energy. |
-| Therapy | Usage in h, AHI in events/h, pressure in cmH₂O, leak in L/min | Generated CPAP examples. Values can change across launches. |
+| Therapy | Usage in h, AHI in events/h, pressure in cmH₂O, leak in L/min | Daily CSV values when imported. Otherwise the app displays labeled generated examples. |
 | ECG | Lead I voltage in µV and elapsed seconds | One recording at a time. Sample count divided by 512 gives duration in seconds. |
 | Blood Tests and Lab Biomarkers | Saved assay or panel component and its reported unit | Each observation is tied to a collection date. Unit strings define separate series. |
 
-**Sleep bucketing.** The snapshot assigns each asleep interval to the date of its end plus 43,200 seconds. This approximates a noon boundary. The algorithm merges overlaps within each bucket before computing hours, separately for total sleep and each stage. Intervals from 01:00–03:00 and 02:30–04:00 contribute three hours together. A fixed twelve-hour shift can differ from local noon near daylight-saving changes.
+**Sleep bucketing.** Split asleep records at local noon using the calendar. Each bucket ends at noon on its labeled date. Sweep unique start and end times as half-open intervals. Generic asleep labels yield to a specific stage. Concurrent distinct specific labels produce Conflict. The sum of disjoint stages including Conflict and Unspecified equals the union of recorded sleep. Awake intervals do not add asleep time. This reconciles reported asleep stages without establishing which device was correct.
 
 **Missingness.** The terminal splits trend lines at gaps longer than a calendar day. A valid zero is a measurement. Some empty cards show labeled random previews. These examples cannot establish a personal baseline. The inspector's trailing window includes the previous 28 calendar days and excludes the selected day. It counts available days. Sample standard deviation divides the sum of squared deviations by n − 1 and requires two values.
 

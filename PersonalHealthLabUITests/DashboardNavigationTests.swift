@@ -43,3 +43,21 @@ struct DashboardNavigationTests {
         }
     }
 }
+
+extension DashboardNavigationTests {
+    @Test func evidenceControls() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["PHL_WORKSPACE"] = "sleep"
+        app.launch()
+        defer { app.terminate() }
+        let button = app.buttons["Data quality & analysis"].firstMatch
+        try #require(button.waitForExistence(timeout:20))
+        button.click()
+        for tab in ["Lag & sensitivity","Raw samples","Calendar notes","Coverage"] {
+            let control = app.descendants(matching:.any).matching(NSPredicate(format:"label == %@ OR title == %@",tab,tab)).firstMatch
+            try #require(control.waitForExistence(timeout:5), "Missing \(tab)")
+            control.click()
+            #expect(app.state == .runningForeground)
+        }
+    }
+}

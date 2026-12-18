@@ -73,12 +73,12 @@ Example folder layout
 | Terminal | Pulse, HRV, resting HR, oxygen saturation, respiration, sleep stages, breathing disturbances, exercise minutes, running power, VO₂ max, body mass and blood pressure. |
 | Manual XML import | Heart rate, resting HR, HRV, respiration, oxygen saturation, sleep, VO₂ max, sleeping breathing disturbances and sleeping wrist temperature. |
 | ECG Studio | The supplied Apple Health 512 Hz, µV CSV format, in the electrocardiograms subfolder. |
-| Demo only | CPAP Performance uses generated examples. Lab Biomarkers labels missing tests with FAKE previews. A missing-range trend can also show an individually labeled fake preview. |
+| Demo only | CPAP Performance uses generated examples until you import a CSV. Lab Biomarkers labels missing tests with FAKE previews. A missing-range trend can also show an individually labeled fake preview. |
 
 > A metric can be stored without being charted. Sleeping wrist temperature is a useful example: the manual importer recognizes it, but the Terminal does not plot it.
 
 ## 05 / Read the graphs like an experiment
-**Overview Terminal.** Drag across the heart lines to compare values on a selected day. The CPAP card is a separate generated example. In the hourly map, each column is a date and each row is a local hour. Color shows average pulse. The lower stripe marks the sleep stage with the most recorded time in that hour. Blank space means missing data.
+**Overview Terminal.** Drag across the heart lines to compare values on a selected day. The CPAP card reads daily CSV data when present and labels examples otherwise. In the hourly map, each column is a date and each row is a local hour. Color shows average pulse. The lower stripe marks the sleep stage with the most recorded time in that hour. Blank space means missing data.
 
 **Sleep & Recovery, Cardio & HRV, Respiratory, Training & Recovery.** Compare the time series with a scatter plot or surface, then check the dated rows below. The dashboard uses daily means for many metrics, totals exercise minutes and merges overlapping sleep intervals. Sleep is grouped by local noon-to-noon periods. Manual heart charts can show individual observations instead.
 
@@ -88,7 +88,7 @@ Example folder layout
 
 **ECG Studio.** Pick a recording, move **Position**, adjust **Window**, and drag the trace to inspect time and voltage. The 3D view stacks one-second strips and uses every eighth sample. Use the 2D trace for individual samples.
 
-**CPAP Performance and Lab Biomarkers.** Practice rotation, selection and table reading. CPAP examples and orange FAKE cards are generated. Lab Biomarkers uses saved blood results wherever available. Fake trend previews never enter the saved records or the recorded-data correlation matrix.
+**CPAP Performance and Lab Biomarkers.** Practice rotation, selection and table reading. CPAP uses a selected daily CSV or labeled examples. Orange FAKE cards are generated. Lab Biomarkers uses saved blood results wherever available. Fake trend previews never enter the saved records or the recorded-data correlation matrix.
 
 > Small experiment: if HRV exists on Monday and Tuesday, but sleep exists only on Tuesday and Wednesday, the pair has just one shared date. Both charts can have two points while the correlation stays blank.
 
@@ -128,7 +128,7 @@ A request tells a lab what to measure. A report tells you what it measured. The 
 | --- | --- |
 | Old Through date | Confirm the new export contains a supported measurement and that export.xml is one folder below the connected parent. A ZIP alone is insufficient. |
 | Refresh failed | Finish copying all files. Check that every matching folder contains a complete XML file and compatible ECG CSVs. Reconnect the folder and refresh. Records already imported stay in the store when an import fails. |
-| A FAKE chart appears | Select ALL and check recorded dates. A fake preview is excluded from real summaries. CPAP remains demo-only. Lab Biomarkers switches to saved results after entry. |
+| A FAKE chart appears | Select ALL and check recorded dates. A fake preview is excluded from real summaries. Import a daily CSV to replace the CPAP demo. Lab Biomarkers switches to saved results after entry. |
 | Imported but no new point | Check Dup, Unsupported and Invalid. Check the time range: it ends at the last recorded day. |
 | Controls seem crowded | Click the percentage to restore 100%, expand the window or use Settings. Keyboard shortcuts are ⌘−, ⌘= and ⌘0. |
 
@@ -151,3 +151,5 @@ FAKE previews have no physical recorder. Saved blood tests identify the local re
 Move the pointer over the plot itself. The **Metric sources** card appears at the top right and leaves the chart available for dragging. On a 3D plot, try Surface, Wireframe and Points. The source stays the same across modes. Move away to dismiss the card.
 
 Scatter axes fit the observed values and can start above zero. Check the tick labels before comparing two dashboards. A larger visual gap can reflect a narrower axis range.
+
+[Data quality, statistics, CPAP import and annotations](REVIEW_WORKFLOWS.md)

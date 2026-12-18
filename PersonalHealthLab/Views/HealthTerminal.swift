@@ -6,6 +6,7 @@ nonisolated struct HealthSnapshot: Codable, Sendable {
     let series: [String:[String:Double]]
     let ecgs: [String:[Double]]
     var origins: [String:[String:Set<String>]]? = nil
+    var rejectedUnits:Int? = nil
     var hourlyPulse:[String:Double]? = nil
     var sleepStages:[String:String]? = nil
     static let examples: [String:[Double]] = {
@@ -17,7 +18,7 @@ nonisolated struct HealthSnapshot: Codable, Sendable {
         let ranges:[String:ClosedRange<Double>] = ["Body mass":60...85,"Systolic":100...140,"Diastolic":60...95,"HRV":20...80,"Pulse":60...120,"Resting HR":50...85,"Sleep":4...9,"REM":0.5...2,"Deep":0.4...2,"Core":2...5,"SpO₂":92...100,"Respiration":10...20,"Power":100...300,"Exercise":5...90,"VO₂ max":25...55,"Disturbances":0...15,"Unspecified":1...6]
         return ranges.mapValues { range in (0..<90).map { _ in Double.random(in:range) } }
     }()
-    static let units = ["Pulse":"bpm","HRV":"ms","Resting HR":"bpm","Sleep":"h","Core":"h","REM":"h","Deep":"h","Respiration":"breaths/min","SpO₂":"%","Disturbances":"count","Exercise":"min","Power":"W","Body mass":"kg","Systolic":"mmHg","Diastolic":"mmHg","VO₂ max":"mL/kg/min","AHI":"events/h","Usage":"h","Leak":"L/min","Pressure":"cmH₂O","Glucose":"mg/dL","LDL":"mg/dL","Ferritin":"ng/mL","HbA1c":"%"]
+    static let units = ["Pulse":"bpm","HRV":"ms","Resting HR":"bpm","Sleep":"h","Core":"h","REM":"h","Deep":"h","Respiration":"breaths/min","SpO₂":"%","Conflict":"h","Disturbances":"events/h","Exercise":"min","Power":"W","Body mass":"kg","Systolic":"mmHg","Diastolic":"mmHg","VO₂ max":"mL/kg/min","AHI":"events/h","Usage":"h","Leak":"L/min","Pressure":"cmH₂O","Glucose":"mg/dL","LDL":"mg/dL","Ferritin":"ng/mL","HbA1c":"%"]
 }
 
 struct HealthTerminal: View {
@@ -30,6 +31,21 @@ struct HealthTerminal: View {
     @State private var cursor: Date?
     @State private var size = 0.055
     @State private var selectedPair = ["HRV","Sleep"]
+    @AppStorage("therapy-v1") private var therapyData = Data()
+    @AppStorage("review-text-v1") private var notesData = Data()
+    private var notes:[Date:String] {
+        let rows = (try? JSONDecoder().decode([String:String].self,from:notesData)) ?? [:]
+        var output = [Date:String]()
+        for (key,text) in rows where key.hasPrefix("note-") {
+            if let d = Self.formatter.date(from:String(key.dropFirst(5))) { output[d] = text }
+        }
+        return output
+    }
+    private var therapy:[String:[String:Double]] {
+        (try? JSONDecoder().decode([String:[String:Double]].self,from:therapyData)) ?? [:]
+    }
+    @State private var reviewing = false
+    @State private var rolling = false
     @State private var bars = false
     @State private var axes = ["Sleep","HRV","Resting HR"]
     @AppStorage("plotTheme") private var theme = PlotTheme.ocean
@@ -51,7 +67,7 @@ struct HealthTerminal: View {
         default: ["HRV","Resting HR","Sleep","SpO₂","Pulse","Exercise"]
         }
     }
-    private var demo: Bool { page == .therapy || page == .labs }
+    private var demo: Bool { (page == .therapy && snapshot.series.isEmpty) || page == .labs }
     private static let formatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier:"en_US_POSIX")
@@ -74,6 +90,7 @@ struct HealthTerminal: View {
         Calendar.current.date(byAdding:.day,value:1-(timeframe.dayCount ?? 36500),to:end) ?? .distantPast
     }
     private func origin(_ name:String, days:[Date]? = nil) -> String {
+        if TherapyFile.names.contains(name) && !demo { return name + " • daily CPAP CSV" }
         if demo { return name + " • " + MetricOrigin.simulated }
         let keys: [String]
         if let days {
@@ -97,6 +114,13 @@ struct HealthTerminal: View {
                 if let d = Calendar.current.date(byAdding:.day,value: -i,to:end) { output[d] = v }
             }
         } else {
+            if page == .overview && TherapyFile.names.contains(name) {
+                let lower = start, upper = end
+                for (key,value) in therapy[name] ?? [:] {
+                    if let day = Self.formatter.date(from:key), day >= lower && day <= upper { output[day] = value }
+                }
+                return output
+            }
             let dates = self.dates
             let start = self.start
             for (key,v) in snapshot.series[name] ?? [:] {
@@ -135,7 +159,7 @@ struct HealthTerminal: View {
                 let map = values(name)
                 let day = cursor.map { Calendar.current.startOfDay(for:$0) } ?? map.keys.max() ?? end
                 let unit = HealthSnapshot.units[name] ?? ""
-                Text(demo ? "FAKE • Demo values" : "Apple Health • Daily").font(.caption.bold()).foregroundStyle(demo ? Color.orange : .mint)
+                Text(demo ? "FAKE • Demo values" : (page == .therapy ? "CPAP CSV • Daily" : "Apple Health • Daily")).font(.caption.bold()).foregroundStyle(demo ? Color.orange : .mint)
                 Text(name).font(.title2.bold()).metricHover(origin(name))
                 Text(origin(name,days:[day])).font(.caption).foregroundStyle(.secondary)
                 Text((map[day]?.formatted(.number.precision(.fractionLength(2))) ?? "—") + " " + unit).font(.title.monospacedDigit()).foregroundStyle(.cyan)
@@ -177,7 +201,7 @@ struct HealthTerminal: View {
         ScrollView {
             VStack(alignment:.leading,spacing:16) {
                 HStack {
-                    Label(demo ? "FAKE • RANDOM TEST DATA" : "APPLE HEALTH  /  LOCAL STORE",systemImage:demo ? "exclamationmark.triangle" : "lock.fill")
+                    Label(demo ? "FAKE • RANDOM TEST DATA" : (page == .therapy ? "CPAP  /  DAILY CSV" : "APPLE HEALTH  /  LOCAL STORE"),systemImage:demo ? "exclamationmark.triangle" : "lock.fill")
                         .foregroundStyle(demo ? Color.orange : .mint)
                         .accessibilityIdentifier("source-" + page.rawValue)
                     Spacer()
@@ -186,6 +210,16 @@ struct HealthTerminal: View {
                         Button("Latest") { cursor = nil }
                     }
                 }.font(.headline.monospaced())
+                if page != .ecg && !demo {
+                    HStack {
+                        Button("Data quality & analysis") { reviewing.toggle() }
+                        Toggle("7-day mean",isOn:$rolling)
+                        if rolling { Text("White • complete weeks on trends").font(.caption) }
+                    }
+                    if reviewing {
+                        EvidencePanel(snapshot:snapshot,dates:dates,lower:start,upper:end).panel()
+                    }
+                }
                 if page == .ecg {
                     ECGPanel(snapshot:snapshot)
                 } else {
@@ -211,7 +245,7 @@ struct HealthTerminal: View {
                         HStack(alignment:.top,spacing:12) {
                             VStack(spacing:12) {
                                 pairedTrend("HRV","Resting HR",fake:false)
-                                pairedTrend("AHI","Usage",fake:true)
+                                pairedTrend("AHI","Usage",fake:therapy.isEmpty)
                             }
                             cloud
                         }
@@ -252,18 +286,19 @@ struct HealthTerminal: View {
         let focus = cursor.map { Calendar.current.startOfDay(for:$0) } ?? dates.last ?? end
         let one = segmentIDs(a.keys.sorted()), two = segmentIDs(b.keys.sorted())
         return VStack(alignment:.leading,spacing:6) {
-            Text(fake ? "FAKE • CPAP test data" : "HRV SDNN & Resting Heart Rate")
+            Text(fake ? "FAKE • CPAP test data" : first == "AHI" ? "CPAP CSV • AHI & usage" : "HRV SDNN & Resting Heart Rate")
                 .font(.headline).foregroundStyle(fake ? Color.orange : .white)
             HStack {
                 Text(first + "  " + (a[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[first] ?? "")).foregroundStyle(theme.ink)
                 Spacer()
                 Text(second + "  " + (b[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[second] ?? "")).foregroundStyle(.orange)
             }.font(.caption.monospacedDigit()).metricHover(fake ? first + " / " + second + " • " + MetricOrigin.simulated : origin(first) + "\n" + origin(second))
+            if dates.isEmpty { Text("No shared period. Open CPAP Performance for its own date range.") }
             ChartGuide("Compare changes by date. Read each series in its own unit. Equal heights can represent different quantities.")
             Chart {
                 ForEach(dates,id:\.self) { d in
                     if let v = b[d] {
-                        if fake || bars {
+                        if fake || first == "AHI" || bars {
                             BarMark(x:.value("Day",d,unit:.day),y:.value(second,v)).foregroundStyle(.orange.opacity(0.6))
                         } else {
                             LineMark(x:.value("Day",d),y:.value(second,v),series:.value("Series","b\(two[d] ?? 0)")).foregroundStyle(.orange)
@@ -361,18 +396,18 @@ struct HealthTerminal: View {
             Text(demo ? "FAKE  /  Generated examples" : "Daily records  /  Select a row to inspect").font(.headline)
             Grid(horizontalSpacing:16,verticalSpacing:6) {
                 GridRow {
-                    Text("Date")
+                    Text("Date").fixedSize().frame(minWidth:108)
                     ForEach(names.indices,id:\.self) { i in
-                        Text(names[i] + " · " + (HealthSnapshot.units[names[i]] ?? "")).metricHover(origin(names[i]))
+                        Text(names[i] + " · " + (HealthSnapshot.units[names[i]] ?? "")).fixedSize().metricHover(origin(names[i]))
                     }
                 }.foregroundStyle(theme.ink)
                 ForEach(days,id:\.self) { day in
                     GridRow {
-                        Text(Self.formatter.string(from: day))
+                        Text(Self.formatter.string(from: day)).fixedSize().frame(minWidth:108)
                         ForEach(maps.indices,id:\.self) { i in
                             Text(maps[i][day]?.formatted(.number.precision(.fractionLength(2))) ?? "—")
                                 .frame(maxWidth:.infinity)
-                                .metricHover(demo ? MetricOrigin.simulated : snapshot.provenance(names[i],days:[Self.formatter.string(from:day)]))
+                                .metricHover(demo ? MetricOrigin.simulated : page == .therapy ? "Daily CPAP CSV" : snapshot.provenance(names[i],days:[Self.formatter.string(from:day)]))
                         }
                     }
                     .contentShape(Rectangle())
@@ -391,12 +426,12 @@ struct HealthTerminal: View {
         let lo = pulse.values.min() ?? 0
         let span = max(1,(pulse.values.max() ?? 1)-lo)
         let chosen = cursor.map { Self.formatter.string(from:$0) + String(format:" %02d",hour) }
-        let colors:[String:Color] = ["Core":.indigo,"Deep":.purple,"REM":.cyan,"Unspecified":.gray]
+        let colors:[String:Color] = ["Core":.indigo,"Deep":.purple,"REM":.cyan,"Conflict":.yellow,"Unspecified":.gray]
         return VStack(alignment:.leading,spacing:8) {
             HStack {
                 Text("Heart rate & sleep stages").font(.headline).metricHover(origin("Pulse") + "\n" + origin("Sleep"))
                 Spacer()
-                ForEach(["Core","Deep","REM","Unspecified"],id:\.self) { key in
+                ForEach(["Core","Deep","REM","Conflict","Unspecified"],id:\.self) { key in
                     Text("● " + key).foregroundStyle(colors[key] ?? .gray)
                 }
             }
@@ -501,6 +536,9 @@ struct HealthTerminal: View {
         let map = preview ? exampleMap(HealthSnapshot.previews[name] ?? []) : actual
         let days = map.keys.sorted()
         let segments = segmentIDs(days)
+        let means = rolling && !preview && !demo ? ReviewMath.rolling(values(name,all:true)) : [:]
+        let dayNotes: [Date:String] = preview || demo ? [:] : notes
+        let meanGroups = segmentIDs(means.keys.sorted())
         let sourceTip = preview ? name + " • " + MetricOrigin.simulated : origin(name,days:days)
         let focus = cursor.map { Calendar.current.startOfDay(for:$0) } ?? days.last ?? end
         return VStack(alignment:.leading,spacing:6) {
@@ -511,14 +549,21 @@ struct HealthTerminal: View {
             }.font(.headline.monospacedDigit())
                 .metricHover(sourceTip)
             Text(preview ? "FAKE • No recorded samples in range" : "\(focus.formatted(date:.abbreviated,time:.omitted))  /  \(days.count) days").font(.caption).foregroundStyle(preview ? Color.orange : .secondary)
+            if let note = dayNotes[focus] { Label(note,systemImage:"calendar").font(.caption).foregroundStyle(.yellow) }
             ChartGuide(ChartGuide.metric(name)).metricHover(sourceTip)
             Chart {
                 ForEach(days,id:\.self) { d in
+                    if dayNotes[d] != nil {
+                        RuleMark(x:.value("Note",d)).foregroundStyle(.yellow.opacity(0.55))
+                    }
+                    if let mean = means[d] {
+                        LineMark(x:.value("Date",d),y:.value("7-day mean",mean),series:.value("Run","mean\(meanGroups[d] ?? 0)")).foregroundStyle(.white).lineStyle(StrokeStyle(lineWidth:2,dash:[4,3]))
+                    }
                     if let v = map[d] {
                         if bars {
                             BarMark(x:.value("Date",d,unit:.day),y:.value(name,v)).foregroundStyle(tint)
                         } else {
-                            LineMark(x:.value("Date",d),y:.value(name,v),series:.value("Run",segments[d] ?? 0)).foregroundStyle(tint.opacity(0.7))
+                            LineMark(x:.value("Date",d),y:.value(name,v),series:.value("Run","raw\(segments[d] ?? 0)")).foregroundStyle(tint.opacity(0.7))
                             PointMark(x:.value("Date",d),y:.value(name,v)).symbolSize(d == focus ? 64 : 14).foregroundStyle(tint)
                         }
                     }
@@ -545,7 +590,13 @@ struct HealthTerminal: View {
             if days.isEmpty { ContentUnavailableView("No shared dates",systemImage:"cube") }
             else if SurfaceGPU.shared != nil {
                 SurfacePanel(provenance:inputs(keys,days),samples:days.map { SIMD3(Float(x[$0]!),Float(y[$0]!),Float(z[$0]!)) },
-                             selected:cursor.flatMap { day in days.firstIndex { Calendar.current.isDate($0,inSameDayAs:day) } })
+                             selected:cursor.flatMap { day in days.firstIndex { Calendar.current.isDate($0,inSameDayAs:day) } },
+                             pick:{ cursor = days[$0] })
+                if let cursor, days.contains(cursor) {
+                    Text(Self.formatter.string(from:cursor) + " • " + keys.map { name in
+                        name + " " + (values(name)[cursor]?.formatted() ?? "—") + " " + (HealthSnapshot.units[name] ?? "")
+                    }.joined(separator:" · ")).font(.caption.monospacedDigit())
+                }
             } else {
                 Chart3D(days,id:\.self) { d in
                     PointMark(x:.value(keys[0],x[d]!),y:.value(keys[1],y[d]!),z:.value(keys[2],z[d]!))
@@ -643,6 +694,7 @@ private struct ECGPanel: View {
                 } else {
                     Text("Metal unavailable • Use the trace above")
                 }
+                DisclosureGroup("Align candidate R peaks • full recording") { PeakOverlay(samples:samples) }
                 Text("ECG recording timeline").font(.headline)
                 ForEach(keys.indices,id:\.self) { i in
                     Button { index = i } label: {

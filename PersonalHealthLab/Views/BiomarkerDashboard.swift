@@ -104,6 +104,12 @@ private struct BiomarkerCard:View {
                     if series.fake { Text("Example only") }
                     else { Text(focus.date.formatted(date:.abbreviated,time:.omitted)) }
                 }
+                if !series.fake {
+                    DisclosureGroup("Lab reference interval • selected result") {
+                        let key = "range|\(series.id.analyte)|\(series.id.unit)|\(focus.date.timeIntervalSince1970)"
+                        LocalText(key:key,prompt:"Copy the interval from the report (\(series.id.unit))").id(key)
+                    }
+                }
                 ChartGuide(series.fake ? "Example index only. Dates and values are simulated." : series.title + " by collection date in " + series.id.unit + ". Each mark is a saved result. Lines connect visits.")
                 Chart {
                     ForEach(samples) { p in

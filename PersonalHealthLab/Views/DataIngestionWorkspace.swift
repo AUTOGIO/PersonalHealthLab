@@ -18,6 +18,7 @@ struct DataIngestionWorkspace: View {
                     if let progress = appState.importProgress, appState.isImporting {
                         progressSection(progress)
                     }
+                    InventoryPanel()
                     historySection
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

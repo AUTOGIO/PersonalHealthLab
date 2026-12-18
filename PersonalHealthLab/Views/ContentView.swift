@@ -111,7 +111,9 @@ struct ContentView: View {
         switch appState.workspace {
         case .overview where !useSnapshot:
             OverviewWorkspace()
-        case .overview, .sleep, .cardio, .correlation, .respiratory, .therapy, .training, .ecg, .space:
+        case .therapy:
+            TherapyDashboard(timeframe:appState.timeframe)
+        case .overview, .sleep, .cardio, .correlation, .respiratory, .training, .ecg, .space:
             if let snapshot = feed.snapshot {
                 HealthTerminal(snapshot: snapshot, page: appState.workspace, timeframe: appState.timeframe)
                     .id(appState.workspace.rawValue + appState.timeframe.rawValue + String(feed.revision))

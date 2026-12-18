@@ -179,6 +179,7 @@ struct SurfacePanel:View {
 
     let samples:[SIMD3<Float>]
     let selected:Int?
+    var pick: ((Int) -> Void)? = nil
     @State private var yaw = 0.68
     @State private var tilt = 0.52
     @State private var zoom = 1.30
@@ -217,7 +218,33 @@ struct SurfacePanel:View {
                         state = value.translation
                     }.onEnded { g in yaw += g.translation.width/125; tilt += g.translation.height/125 })
                 }
+                .overlay {
+                    if let pick {
+                        GeometryReader { geo in
+                            Color.clear.contentShape(Rectangle())
+                                .gesture(SpatialTapGesture().onEnded { event in
+                                    let norm = SurfaceFit.normalize(samples)
+                                    let radius = geo.size.height * zoom / 2
+                                    var best = 16.0
+                                    var found:Int?
+                                    for (index,p) in norm.enumerated() {
+                                        let x = Double(p.x)-0.5, y = Double(p.y)-0.5, z = Double(p.z)-0.5
+                                        let a = x*cos(yaw)-y*sin(yaw)
+                                        let b = x*sin(yaw)+y*cos(yaw)
+                                        let h = b*sin(tilt)+z*0.72*cos(tilt)
+                                        let distance = hypot(event.location.x-geo.size.width/2-a*radius,event.location.y-geo.size.height/2+h*radius)
+                                        if distance < best { best = distance; found = index }
+                                    }
+                                    if let found { pick(found) }
+                                })
+                                .simultaneousGesture(DragGesture().updating($translation) { value,state,_ in
+                                    state = value.translation
+                                }.onEnded { g in yaw += g.translation.width/125; tilt += g.translation.height/125 })
+                        }
+                    }
+                }
                 .metricHover(provenance)
+            if pick != nil { Text("Click a white sample to inspect the matched day.").font(.caption) }
             HStack {
                 Label("Zoom",systemImage:"magnifyingglass")
                 Slider(value:$zoom,in:0.6...3)

@@ -33,6 +33,7 @@ nonisolated enum StoreSnapshot {
         var category: String?
         var source = ""
         var device = ""
+        var exportUnit = "count"
     }
 
     /// Reads every supported observation and builds the daily view model.
@@ -44,7 +45,7 @@ nonisolated enum StoreSnapshot {
         for metricID in Array(seriesNames.keys) + ["sleepAnalysis"] {
             let descriptor = FetchDescriptor<HealthObservation>(predicate: #Predicate { $0.metricID == metricID })
             for o in try context.fetch(descriptor) {
-                samples.append(Sample(metricID: o.metricID, value: o.value, start: o.start, end: o.end, category: o.categoryValue, source: o.sourceName, device: o.deviceName))
+                samples.append(Sample(metricID: o.metricID, value: o.value, start: o.start, end: o.end, category: o.categoryValue, source: o.sourceName, device: o.deviceName, exportUnit:o.originalUnit))
             }
         }
         return build(samples: samples, timeZone: timeZone, ecgs: ecgs)
@@ -76,14 +77,36 @@ nonisolated enum StoreSnapshot {
             labelCache[sample.source, default: [:]][sample.device] = label
             origins[name, default: [:]][key, default: []].insert(label)
         }
+        var nights: [String:[Sample]] = [:]
+        var rejected = 0
         for s in samples {
             if s.metricID == "sleepAnalysis" {
                 guard let raw = s.category, raw.hasPrefix(asleepPrefix), s.end > s.start else { continue }
-                let stage = String(raw.dropFirst(asleepPrefix.count))
-                // A night belongs to the wake day: noon to noon.
-                let key = day.string(from: s.end.addingTimeInterval(43_200))
+                var tick = s.start
+                while tick < s.end {
+                    guard let noon = calendar.nextDate(after:tick,matching:DateComponents(hour:12,minute:0,second:0),matchingPolicy:.nextTime), noon > tick else { break }
+                    var part = s
+                    part.start = tick
+                    part.end = min(noon,s.end)
+                    let key = day.string(from:noon)
+                    nights[key,default:[]].append(part)
+                    record(s,"Sleep",key)
+                    tick = part.end
+                }
+            } else if s.metricID == "appleSleepingBreathingDisturbances" && !RecordedQuantity.breathingUnits.contains(s.exportUnit) {
+                rejected += 1
+            } else if let name = seriesNames[s.metricID], s.value.isFinite {
+                let key = day.string(from: s.start)
+                record(s, name, key)
+                values[name, default: [:]][key, default: []].append(s.value)
+                if name == "Pulse" { pulse[hour.string(from: s.start), default: []].append(s.value) }
+            }
+        }
+        for (key, rows) in nights {
+            for s in ReviewMath.stages(rows) {
+                let stage = String((s.category ?? "").dropFirst(asleepPrefix.count))
                 for name in ["Sleep", stage] where !name.isEmpty {
-                    record(s, name, key)
+                    if name != "Sleep" { record(s, name, key) }
                     sleep[name, default: [:]][key, default: []].append(DateInterval(start: s.start, end: s.end))
                 }
                 var tick = s.start
@@ -92,11 +115,6 @@ nonisolated enum StoreSnapshot {
                     stages[hour.string(from: tick), default: [:]][stage, default: 0] += min(bucket.end, s.end).timeIntervalSince(tick)
                     tick = bucket.end
                 }
-            } else if let name = seriesNames[s.metricID], s.value.isFinite {
-                let key = day.string(from: s.start)
-                record(s, name, key)
-                values[name, default: [:]][key, default: []].append(s.value)
-                if name == "Pulse" { pulse[hour.string(from: s.start), default: []].append(s.value) }
             }
         }
         guard !values.isEmpty || !sleep.isEmpty else { return nil }
@@ -114,7 +132,7 @@ nonisolated enum StoreSnapshot {
         return HealthSnapshot(
             series: series,
             ecgs: ecgs,
-            origins: origins,
+            origins: origins, rejectedUnits: rejected,
             hourlyPulse: pulse.mapValues { $0.reduce(0, +) / Double($0.count) },
             sleepStages: stages.compactMapValues { row in row.max { $0.value < $1.value }?.key }
         )
