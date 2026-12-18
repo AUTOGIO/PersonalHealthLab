@@ -73,7 +73,7 @@ Example folder layout
 | Terminal | Pulse, HRV, resting HR, oxygen saturation, respiration, sleep stages, breathing disturbances, exercise minutes, running power, VO₂ max, body mass and blood pressure. |
 | Manual XML import | Heart rate, resting HR, HRV, respiration, oxygen saturation, sleep, VO₂ max, sleeping breathing disturbances and sleeping wrist temperature. |
 | ECG Studio | The supplied Apple Health 512 Hz, µV CSV format, in the electrocardiograms subfolder. |
-| Demo only | CPAP Performance uses generated examples until you import a CSV. Lab Biomarkers labels missing tests with FAKE previews. A missing-range trend can also show an individually labeled fake preview. |
+| Demo only | The CPAP CSV view uses generated examples until you import a CSV. The separate myAir study labels each night by source. Lab Biomarkers labels missing tests with FAKE previews. A missing-range trend can also show an individually labeled fake preview. |
 
 > A metric can be stored without being charted. Sleeping wrist temperature is a useful example: the manual importer recognizes it, but the Terminal does not plot it.
 
@@ -88,9 +88,34 @@ Example folder layout
 
 **ECG Studio.** Pick a recording, move **Position**, adjust **Window**, and drag the trace to inspect time and voltage. The 3D view stacks one-second strips and uses every eighth sample. Use the 2D trace for individual samples.
 
-**CPAP Performance and Lab Biomarkers.** Practice rotation, selection and table reading. CPAP uses a selected daily CSV or labeled examples. Orange FAKE cards are generated. Lab Biomarkers uses saved blood results wherever available. Fake trend previews never enter the saved records or the recorded-data correlation matrix.
+**CPAP Performance and Lab Biomarkers.** Practice rotation, selection and table reading. Use CPAP CSV for imported nightly measurements and myAir study for screenshot comparisons. Orange FAKE cards are generated. Lab Biomarkers uses saved blood results wherever available. Fake trend previews never enter the saved records or the recorded-data correlation matrix.
 
 > Small experiment: if HRV exists on Monday and Tuesday, but sleep exists only on Tuesday and Wednesday, the pair has just one shared date. Both charts can have two points while the correlation stays blank.
+
+### CPAP Performance → myAir study
+
+This view appears when the app finds a local `myair-study.json` in Application Support. The file stays on this Mac. A fresh checkout opens the CSV dashboard unless a study file is present.
+
+1. Choose **30D** to start. Each range ends on the last night in the study file. **ALL** includes the entire file.
+2. Turn **Include FAKE nights** off. Mint diamonds are values transcribed from screenshots. Read the recorded count above the charts. An empty range means there were no screenshots for those dates. Try a longer range.
+3. Select a mark or click a row below the charts. The vertical line, date, points summary and all nine readouts follow that night. The table lists the newest night first. The graphs run from oldest to newest.
+4. Turn **Include FAKE nights** on to practice with a continuous series. Orange dots represent generated nights. A selected FAKE night shows the date of the screenshot used to generate it. The switch keeps its setting across date ranges while the study remains open. Changing the range or filter resets the selection.
+
+| Graph | What to read |
+|---|---|
+| myAir /100 | Sum of the four point scores below. Two equal totals can reflect different combinations. |
+| Usage · hh:mm | Time using the device. The vertical scale uses decimal hours. For example, 4.5 hours reads 04:30. |
+| Events/h | The event rate displayed by myAir. Compare the rate with its separate points card. |
+| Pressure · cmH₂O | Pressure shown in the screenshot, in centimetres of water. |
+| Mask on/off | Number of mask on/off cycles shown for the night. |
+| Seal /20 | Points for mask seal. The screenshots omit leak flow, so the app cannot show litres per minute. |
+| Usage /70 | Points awarded for usage, separate from hours of use. |
+| Events /5 | Points awarded for the event rate. |
+| Mask /5 | Points awarded for mask on/off cycles. |
+
+**Try this exercise.** With FAKE nights hidden, click two recorded rows in turn. Compare the four points cards before looking at the total. Then enable FAKE nights and select an orange dot. Check the source date in the heading.
+
+Generated values in this study vary by at most 10% from the closest screenshot. Small whole numbers can stay fixed because a one-unit change would exceed the limit. Switching to a different anchor can produce an abrupt step. These shapes demonstrate the interface and cannot establish a health trend. The study stays separate from CSV imports, Overview and recorded-data correlations.
 
 ## 06 / Blood tests and lab reports
 **Blood Tests** holds your ordered tests and saved results. **Lab Biomarkers** reads the same saved results. Choose ALL to see the entire history. Drag a graph to inspect values, switch to Bars, or turn off Show FAKE previews. Each component and unit has its own series. Missing tests use an orange FAKE illustration without medical units. Saving a result replaces that test’s preview.

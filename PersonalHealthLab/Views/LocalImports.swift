@@ -38,6 +38,9 @@ nonisolated enum TherapyFile {
 
 struct TherapyDashboard:View {
     let timeframe:Timeframe
+    @State private var study = StudyNight.load()
+    @State private var studying = true
+    @State private var includeFake = true
     @AppStorage("therapy-v1") private var data = Data()
     @State private var picking = false
     @State private var confirming = false
@@ -47,13 +50,25 @@ struct TherapyDashboard:View {
         let series = (try? JSONDecoder().decode([String:[String:Double]].self,from:data)) ?? [:]
         VStack(alignment:.leading) {
             HStack {
-                Button("Import CPAP CSV") { picking = true }
-                Text(series.isEmpty ? "FAKE preview" : "\(series["Usage"]?.count ?? 0) imported days")
-                Text(error).foregroundStyle(.orange)
+                if !study.isEmpty {
+                    Picker("View",selection:$studying) {
+                        Text("myAir study").tag(true)
+                        Text("CPAP CSV").tag(false)
+                    }.pickerStyle(.segmented).frame(width:280)
+                }
+                if !studying || study.isEmpty {
+                    Button("Import CPAP CSV") { picking = true }
+                    Text(series.isEmpty ? "FAKE preview" : "\(series["Usage"]?.count ?? 0) imported days")
+                    Text(error).foregroundStyle(.orange)
+                }
             }
-            Text(TherapyFile.header).font(.caption.monospaced()).textSelection(.enabled)
-            HealthTerminal(snapshot:HealthSnapshot(series:series,ecgs:[:]),page:.therapy,timeframe:timeframe)
-                .id(data).id(timeframe.rawValue)
+            if studying && !study.isEmpty {
+                MyAirStudy(nights:Array(study.suffix(timeframe.dayCount ?? study.count)),fill:$includeFake).id(timeframe.rawValue)
+            } else {
+                Text(TherapyFile.header).font(.caption.monospaced()).textSelection(.enabled)
+                HealthTerminal(snapshot:HealthSnapshot(series:series,ecgs:[:]),page:.therapy,timeframe:timeframe)
+                    .id(data).id(timeframe.rawValue)
+            }
         }.padding()
         .fileImporter(isPresented:$picking,allowedContentTypes:[.commaSeparatedText]) { result in
             do {

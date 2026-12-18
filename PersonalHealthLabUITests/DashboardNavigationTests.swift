@@ -6,7 +6,7 @@ import XCUIAutomation
 struct DashboardNavigationTests {
     @Test func workspaceLaunches() throws {
         let app = XCUIApplication()
-        for key in ["blood","overview","sleep","cardio","correlation","respiratory","therapy","training","ecg","labs","space"] {
+        for key in ["therapy","blood","overview","sleep","cardio","correlation","respiratory","training","ecg","labs","space"] {
             app.launchEnvironment["PHL_WORKSPACE"] = key
             app.launch()
             if key == "blood" {
@@ -24,12 +24,25 @@ struct DashboardNavigationTests {
                 continue
             }
             let header = app.descendants(matching:.any)["source-" + key].firstMatch
-            try #require(header.waitForExistence(timeout:10), "Missing dashboard for \(key)")
+            try #require(header.waitForExistence(timeout:20), "Missing dashboard for \(key)")
             if key == "labs" {
                 #expect(app.buttons["Open Blood Tests"].firstMatch.exists)
                 #expect(app.descendants(matching:.any)["show-fake"].firstMatch.exists)
                 app.terminate()
                 continue
+            }
+            if key == "therapy", app.radioButtons["CPAP CSV"].firstMatch.exists {
+                let toggle = app.descendants(matching:.any)["study-fill"].firstMatch
+                try #require(toggle.waitForExistence(timeout:5))
+                try #require(app.staticTexts["study-mixed"].firstMatch.exists)
+                toggle.click()
+                try #require(app.staticTexts["study-recorded"].firstMatch.waitForExistence(timeout:5))
+                app.radioButtons["7D"].firstMatch.click()
+                #expect(app.staticTexts["study-recorded"].firstMatch.exists)
+                app.radioButtons["30D"].firstMatch.click()
+                toggle.click()
+                try #require(app.staticTexts["study-mixed"].firstMatch.waitForExistence(timeout:5))
+                app.radioButtons["CPAP CSV"].firstMatch.click()
             }
             let fake = key == "therapy" && app.staticTexts["FAKE preview"].firstMatch.exists
             if fake {

@@ -1,0 +1,122 @@
+import SwiftUI
+import Charts
+
+struct StudyNight: Decodable, Identifiable {
+    let day: String
+    let anchor: String
+    let values: [Double]
+    var id: String { day }
+    var recorded: Bool { day == anchor }
+
+    static func load() -> [StudyNight] {
+        let url = URL.applicationSupportDirectory.appending(path:"myair-study.json")
+        guard let data = try? Data(contentsOf:url),
+              let nights = try? JSONDecoder().decode([Self].self,from:data),
+              nights.allSatisfy({ $0.values.count == 9 }) else { return [] }
+        return nights
+    }
+
+    func display(_ index:Int) -> String {
+        let n = values[index]
+        if index == 0 { return String(format:"%02d:%02d",Int(n)/60,Int(n)%60) }
+        if index == 1 || index == 2 { return n.formatted(.number.precision(.fractionLength(1))) }
+        return n.formatted()
+    }
+}
+
+struct MyAirStudy: View {
+    let nights: [StudyNight]
+    @State private var selected: Int?
+    @Binding var fill: Bool
+    private let titles = ["Usage · hh:mm","Events/h","Pressure · cmH₂O","Mask on/off","Usage /70","Seal /20","Events /5","Mask /5","myAir /100"]
+
+    var body: some View {
+        let recorded = nights.filter(\.recorded)
+        let rows = fill ? nights : recorded
+        let focus = rows.indices.contains(selected ?? -1) ? selected : rows.lastIndex(where:\.recorded) ?? rows.indices.last
+        VStack(alignment:.leading,spacing:10) {
+            HStack {
+                Text("myAir study").font(.title2.bold()).accessibilityIdentifier("source-therapy")
+                Toggle("Include FAKE nights",isOn:$fill).toggleStyle(.switch).accessibilityIdentifier("study-fill")
+                Spacer()
+                Text("\(recorded.count) recorded • \(rows.count-recorded.count) FAKE").foregroundStyle(fill ? Color.orange : Color.mint).accessibilityIdentifier(fill ? "study-mixed" : "study-recorded")
+            }
+            Text(fill ? "Mint diamonds • myAir screenshots     Orange dots • FAKE within ±10% of the nearest screenshot. Study only. Leak unavailable." : "Mint diamonds • myAir screenshots only. Select a diamond or table row to inspect a night. Leak unavailable.").font(.callout)
+            if let focus {
+                let night = rows[focus]
+                Text(night.day + (night.recorded ? "  •  myAir screenshot  •  Mask seal • Adjust" : "  •  FAKE  •  Based on " + night.anchor))
+                    .foregroundStyle(night.recorded ? Color.mint : Color.orange).font(.headline)
+                Text("Points   Usage \(night.display(4))/70    Seal \(night.display(5))/20    Events \(night.display(6))/5    Mask \(night.display(7))/5    Total \(night.display(8))/100")
+                ScrollView {
+                    LazyVGrid(columns:[GridItem(.adaptive(minimum:310))],spacing:12) {
+                        ForEach([8,0,1,2,3,5,4,6,7],id:\.self) { metric in
+                            VStack(alignment:.leading) {
+                                HStack {
+                                    Text(titles[metric]).bold().accessibilityIdentifier("study-chart-\(metric)")
+                                    Spacer()
+                                    Text((night.recorded ? "myAir " : "FAKE ") + night.display(metric))
+                                        .foregroundStyle(night.recorded ? Color.mint : Color.orange)
+                                }
+                                graph(rows,metric,focus)
+                            }.padding().background(.quaternary,in:RoundedRectangle(cornerRadius:12))
+                        }
+                    }
+                    LazyVStack {
+                        ForEach(rows.indices.reversed(),id:\.self) { i in
+                            let item = rows[i]
+                            Button {
+                                selected = i
+                            } label: {
+                                HStack {
+                                    Text(item.day)
+                                    Text(item.recorded ? "myAir" : "FAKE").foregroundStyle(item.recorded ? Color.mint : Color.orange)
+                                    Spacer()
+                                    Text("\(item.display(8))/100    \(item.display(0)) h    \(item.display(1)) events/h    \(item.display(2)) cmH₂O    \(item.display(3)) mask cycles")
+                                }.monospacedDigit().padding(5).contentShape(Rectangle()).background(i == focus ? Color.secondary.opacity(0.2) : .clear)
+                            }.buttonStyle(.plain).accessibilityIdentifier("study-row-\(i)")
+                        }
+                    }
+                }
+            } else {
+                Text("No screenshot nights in this range. Choose 30D or longer.")
+            }
+        }.frame(maxHeight:.infinity,alignment:.top).onChange(of:fill) { selected = nil }
+    }
+
+    private func graph(_ rows:[StudyNight],_ metric:Int,_ focus:Int) -> some View {
+        let maximum = [0.0,0,0,0,70,20,5,5,100][metric]
+        let top = maximum > 0 ? maximum : max(1,(rows.map { $0.values[metric] }.max() ?? 0) / (metric == 0 ? 60 : 1) * 1.1)
+        return VStack(spacing:3) {
+            Chart {
+                ForEach(rows.indices,id:\.self) { i in
+                    let item = rows[i]
+                    let y = item.values[metric] / (metric == 0 ? 60 : 1)
+                    if fill {
+                        LineMark(x:.value("Night",i),y:.value("Value",y)).foregroundStyle(.orange.opacity(0.55))
+                    }
+                    if item.recorded {
+                        PointMark(x:.value("Night",i),y:.value("Value",y)).symbol(.diamond).symbolSize(85).foregroundStyle(.mint)
+                    } else {
+                        PointMark(x:.value("Night",i),y:.value("Value",y)).symbolSize(10).foregroundStyle(.orange)
+                    }
+                }
+                RuleMark(x:.value("Selection",focus)).foregroundStyle(.secondary)
+            }.chartXSelection(value:Binding<Int?>(get:{ selected },set:{ value in
+                if let value, rows.indices.contains(value) { selected = value }
+            }))
+            .chartXScale(range:.plotDimension(startPadding:10,endPadding:10))
+            .chartYScale(domain:0...top,range:.plotDimension(startPadding:6,endPadding:6))
+            .chartXAxis(.hidden)
+            .chartYAxisLabel(metric == 0 ? "decimal hours" : "")
+            HStack {
+                Text(rows.count > 90 ? rows[0].day : String(rows[0].day.suffix(5)))
+                Spacer()
+                if rows.count > 2 {
+                    Text(String(rows[rows.count/2].day.suffix(5)))
+                    Spacer()
+                }
+                if rows.count > 1 { Text(rows.count > 90 ? rows[rows.count-1].day : String(rows[rows.count-1].day.suffix(5))) }
+            }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        }.frame(height:134)
+    }
+}
