@@ -66,7 +66,7 @@ struct EvidencePanel: View {
                         HStack {
                             Text(name)
                             Spacer()
-                            Text("\(n)/\(count) · \(100*n/count)%").monospacedDigit()
+                            Text("\(n)/\(count) · \(Int((100 * Double(n) / Double(count)).rounded()))%").monospacedDigit()
                         }
                         ProgressView(value:Double(n)/Double(count))
                     }.padding(8)
@@ -90,7 +90,7 @@ struct EvidencePanel: View {
             HStack {
                 Picker("X",selection:$first) { ForEach(names,id:\.self) { Text($0).tag($0) } }
                 Picker("Y",selection:$second) { ForEach(names,id:\.self) { Text($0).tag($0) } }
-                Stepper("Y offset \(lag) days",value:$lag,in: -14...14)
+                Stepper("Y offset \(lag) \(abs(lag) == 1 ? "day" : "days")",value:$lag,in: -14...14)
             }
             Text("X on day d versus Y on d + offset • both dates must be inside the window.")
             Text("All pairs   r \(number(r))    n \(pairs.count)").font(.headline)
@@ -106,7 +106,7 @@ struct EvidencePanel: View {
             Chart(kept,id:\.0) { p in
                 PointMark(x:.value(first,p.1),y:.value(second,p.2)).foregroundStyle(.mint)
             }.chartXAxisLabel(first).chartYAxisLabel(second).frame(height:210)
-            .metricHover("\(first) × \(second) • recorded values • offset \(lag) days • \(kept.count) pairs")
+            .metricHover("\(first) × \(second) • recorded values • offset \(lag) \(abs(lag) == 1 ? "day" : "days") • \(kept.count) pairs")
         }.onChange(of:first) { excluded = nil }.onChange(of:second) { excluded = nil }.onChange(of:lag) { excluded = nil }
     }
 }
@@ -129,7 +129,7 @@ private struct RawDay: View {
         ScrollView {
             LazyVStack(alignment:.leading) {
                 ForEach(rows) { row in
-                    Text("\(row.start.formatted()) – \(row.end.formatted())   \(row.originalValue) \(row.originalUnit)   ·   \(MetricOrigin.label(row.sourceName,row.deviceName))")
+                    Text("\(row.start.formatted()) – \(row.end.formatted())   \(RecordedQuantity.display(metricID:row.metricID,raw:row.originalValue,unit:row.originalUnit))   ·   \(MetricOrigin.label(row.sourceName,row.deviceName))")
                 }
             }.textSelection(.enabled)
         }.frame(height:220)

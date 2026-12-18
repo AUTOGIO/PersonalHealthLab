@@ -3,6 +3,11 @@ import Foundation
 @testable import PersonalHealthLab
 
 struct ReviewTests {
+    @Test func rawPercentageKeepsExportFraction() {
+        #expect(RecordedQuantity.display(metricID:"oxygenSaturation",raw:"0.97",unit:"%") == "97% (XML fraction 0.97)")
+        #expect(RecordedQuantity.display(metricID:"heartRate",raw:"60",unit:"count/min") == "60 count/min")
+    }
+
     @Test func duplicateAndConflictingSleep() throws {
         func row(_ a:Int,_ b:Int,_ stage:String) -> StoreSnapshot.Sample {
             .init(metricID:"sleepAnalysis",value:0,start:Date(timeIntervalSince1970:Double(a*3600)),end:Date(timeIntervalSince1970:Double(b*3600)),category:StoreSnapshot.asleepPrefix+stage)

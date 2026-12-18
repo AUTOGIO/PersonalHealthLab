@@ -85,7 +85,7 @@ struct HealthTerminal: View {
         }
         dates = parsed
     }
-    private var end: Date { dates.values.max() ?? Date.now }
+    private var end: Date { dates.values.max() ?? Calendar.current.startOfDay(for: .now) }
     private var start: Date {
         Calendar.current.date(byAdding:.day,value:1-(timeframe.dayCount ?? 36500),to:end) ?? .distantPast
     }
@@ -214,7 +214,7 @@ struct HealthTerminal: View {
                     HStack {
                         Button("Data quality & analysis") { reviewing.toggle() }
                         Toggle("7-day mean",isOn:$rolling)
-                        if rolling { Text("White • complete weeks on trends").font(.caption) }
+                        if rolling { Text("White • 7 consecutive days").font(.caption) }
                     }
                     if reviewing {
                         EvidencePanel(snapshot:snapshot,dates:dates,lower:start,upper:end).panel()
@@ -223,7 +223,7 @@ struct HealthTerminal: View {
                 if page == .ecg {
                     ECGPanel(snapshot:snapshot)
                 } else {
-                    Text(demo ? "Generated examples only • separate from recorded data" : "Through \(end.formatted(date:.abbreviated,time:.omitted)) • Daily means, exercise totals and sleep hours by wake day • Drag to inspect")
+                    Text(demo ? "Generated examples only • separate from recorded data" : page == .therapy ? "Nightly CPAP records • Drag to inspect" : "Through \(end.formatted(date:.abbreviated,time:.omitted)) • Daily means, exercise totals and sleep hours by wake day • Drag to inspect")
                         .foregroundStyle(.secondary)
                     if page == .correlation {
                         HStack(alignment:.top) {
@@ -548,8 +548,12 @@ struct HealthTerminal: View {
                 Text((map[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[name] ?? ""))
             }.font(.headline.monospacedDigit())
                 .metricHover(sourceTip)
-            Text(preview ? "FAKE • No recorded samples in range" : "\(focus.formatted(date:.abbreviated,time:.omitted))  /  \(days.count) days").font(.caption).foregroundStyle(preview ? Color.orange : .secondary)
-            if let note = dayNotes[focus] { Label(note,systemImage:"calendar").font(.caption).foregroundStyle(.yellow) }
+            HStack {
+                Text(preview ? "FAKE • No recorded samples in range" : "\(focus.formatted(date:.abbreviated,time:.omitted))  /  \(days.count) days").font(.caption).foregroundStyle(preview ? Color.orange : .secondary)
+                if let note = dayNotes[focus] {
+                    Label(note,systemImage:"calendar").font(.caption).foregroundStyle(.yellow).help(note)
+                }
+            }.lineLimit(1)
             ChartGuide(ChartGuide.metric(name)).metricHover(sourceTip)
             Chart {
                 ForEach(days,id:\.self) { d in
@@ -594,7 +598,7 @@ struct HealthTerminal: View {
                              pick:{ cursor = days[$0] })
                 if let cursor, days.contains(cursor) {
                     Text(Self.formatter.string(from:cursor) + " • " + keys.map { name in
-                        name + " " + (values(name)[cursor]?.formatted() ?? "—") + " " + (HealthSnapshot.units[name] ?? "")
+                        name + " " + (values(name)[cursor]?.formatted(.number.precision(.fractionLength(0...2))) ?? "—") + " " + (HealthSnapshot.units[name] ?? "")
                     }.joined(separator:" · ")).font(.caption.monospacedDigit())
                 }
             } else {

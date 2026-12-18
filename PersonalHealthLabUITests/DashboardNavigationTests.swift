@@ -31,8 +31,11 @@ struct DashboardNavigationTests {
                 app.terminate()
                 continue
             }
-            let fake = key == "therapy"
-            let source = fake ? "FAKE • RANDOM TEST DATA" : "APPLE HEALTH  /  LOCAL STORE"
+            let fake = key == "therapy" && app.staticTexts["FAKE preview"].firstMatch.exists
+            if fake {
+                #expect(!app.staticTexts["No shared dates"].firstMatch.exists)
+            }
+            let source = fake ? "FAKE • RANDOM TEST DATA" : (key == "therapy" ? "CPAP  /  DAILY CSV" : "APPLE HEALTH  /  LOCAL STORE")
             #expect(app.staticTexts[source].firstMatch.exists || header.label.contains(source))
             if ProcessInfo.processInfo.environment["PHL_VISUAL_QA"] == "1" {
                 let folder = URL.temporaryDirectory.appending(path:"PHLVisualQA")

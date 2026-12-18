@@ -4,6 +4,13 @@ import Foundation
 
 nonisolated enum RecordedQuantity {
     static let breathingUnits: Set<String> = ["count","count/h","events/h"]
+    static func display(metricID:String,raw:String,unit:String) -> String {
+        if unit == "%", let result = canonical(metricID:metricID,originalValue:raw,originalUnit:unit) {
+            return "\(result.value.formatted())% (XML fraction \(raw))"
+        }
+        return "\(raw) \(unit)"
+    }
+
     /// Apple Health writes every percent-type identifier as a 0–1 fraction while
     /// the unit attribute stays `%`. This method multiplies the raw number by 100
     /// whenever the unit is `%`, regardless of the metric or value magnitude.
