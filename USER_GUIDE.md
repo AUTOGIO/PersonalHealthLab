@@ -1,0 +1,139 @@
+# Personal Health Lab
+A practical user guide for the local macOS app
+
+## 01 / Your first five minutes
+**Start with one question.** Did the app receive my latest measurements? Open **Overview Terminal**, leave **Local snapshot** on, select **30D**, and look at the **Through** date. Compare it with the date of the latest supported measurement in your export. The folder name alone cannot answer this question.
+
+1. Drag across the heart chart. Read the date and both values. HRV is in milliseconds. Resting heart rate is in beats per minute. Compare each line with its own earlier readings.
+2. Try **7D**, then **ALL**. These ranges end at the last recorded day in the snapshot. A short range can hide an older measurement.
+3. Select a metric in the right-hand **Metric Registry**. The inspector summarizes the selected range. A dash means no observation for the selected day.
+4. Use **−** or **+** in the toolbar to resize the dashboard in 10% steps. Click the percentage to restore **100%**. The range is 80–150%. Settings also has a stepper. At larger sizes, scroll sideways or hide the inspector with the right sidebar button.
+
+> A helpful rule: check the source, date and unit before interpreting a shape. A smooth curve can be an estimate. An orange FAKE label means the values were generated for testing.
+
+## 02 / What survives a restart?
+Think of a bookshelf, a summary card and a separate lab notebook. The bookshelf holds the original exports. The summary card can be rewritten from those books. The notebook holds the files you deliberately imported.
+
+| Item | What the app keeps |
+| --- | --- |
+| Original exports | Your files stay in the selected folder. The dashboard reads them without editing them. |
+| Local snapshot | A private on-disk summary, including ECG samples. The app reloads it at launch and rebuilds it from connected exports. |
+| Data Ingestion | Manual imports and batch history persist in a separate SwiftData database on this Mac. |
+| Preferences | Dashboard magnification and the read-only folder bookmark normally survive relaunch. macOS can require you to reconnect a moved folder. |
+| Temporary session | The in-memory database is discarded on Start over, Done or quit. The selected XML file remains on disk. |
+| Viewing state | Expect the date range, cursor, camera position and selected workspace to reset. Random examples may change after relaunch. |
+
+**Why two views can differ.** The default Overview uses the folder snapshot. Turning **Local snapshot** off shows the older SwiftData overview. That view uses demonstration charts until manual imports contain HRV or resting heart rate. A successful manual import does not update the folder snapshot.
+
+> Persistence is local. Keep a protected backup of the original exports. Disconnecting the folder stops future scans and leaves the last snapshot available. It does not erase the database.
+
+## 03 / Run a clean experiment
+**Goal: prove that the importer recognizes duplicates without changing your saved records.** Use the supplied FAKE_Watch_6_records.xml. It contains three invented days, each with one HRV reading and one resting heart rate reading.
+
+1. Open **Settings → Start empty test session…**. Check the orange **Temporary test • in memory** heading and **No imports yet**. The regular Data Ingestion screen saves imports across launches.
+2. Choose **Import Apple Health export…** inside the temporary window. Select **FAKE_Watch_6_records.xml**. Let the import finish.
+3. Check the history row against the table below. Click **View heart charts** and inspect the three points. Day two has an invented HRV of 50 ms and a resting heart rate of 61 bpm.
+4. Choose **Import history** and import the same unchanged XML again. A new batch appears. Compare Imported and Dup.
+5. Choose **Start over**. The history should be empty. Import the sample once more to reproduce the first result. **Done** closes the experiment.
+
+| Trial | Read | Imported | Dup |
+| --- | --- | --- | --- |
+| First import | 6 | 6 | 0 |
+| Same file again | 6 | 0 | 6 |
+| After Start over | 6 | 6 | 0 |
+
+> Think of stamping tickets. The second pass sees six tickets that already carry a stamp. A clean session starts with a new stamp book. No personal files need to be deleted.
+
+**Scope.** This exercise tests the manual importer. The main dashboard and its normal refresh can continue in the background. The test window does not wipe either saved store. To test the main dashboard with a completely separate app container, use a separate macOS user account. Avoid manually deleting database files.
+
+## 04 / Add a new Apple Watch reading
+The watch records a measurement. It must reach Apple Health and be included in an export that the Mac can read. This app watches local files. It has no live Watch connection.
+
+1. Confirm the measurement is present in Apple Health, then create a fresh Health export on the iPhone. Transfer the archive privately to the Mac and unzip it.
+2. Put the unzipped folder beside the earlier exports. Give it a unique name beginning with **apple_health_export_**. Keep export.xml directly inside it. Retain older folders if you want their history included.
+3. Open the toolbar status menu and choose **Connect personal_health_data folder…** if needed. Select the parent folder containing all the exports.
+4. Choose **Refresh now**, or wait for the next 60-second check while the application is open. Check **Through** and select **ALL**. Refresh only detects files already on this Mac.
+
+Example folder layout
+
+    personal_health_data/
+      apple_health_export_2026_12_01/
+        export.xml
+      apple_health_export_2026_12_15/
+        export.xml
+        electrocardiograms/
+          example.csv
+
+**Example A — another HRV reading.** The dashboard recognizes the identifier. A new day can create a new point. Another reading on the same day can change its average. Repeated records from overlapping exports are deduplicated.
+
+**Example B — a completely new type.** Suppose the watch adds a new measurement called Example Metric. Its XML identifier may be valid, but the app needs a rule for its unit, meaning and aggregation. Unmapped types are skipped by the dashboard. Manual imports count unrecognized records under **Unsupported**. The original file remains available for a later reimport.
+
+| Current route | Supported examples |
+| --- | --- |
+| Dashboard snapshot | Pulse, HRV, resting HR, oxygen saturation, respiration, sleep stages, breathing disturbances, exercise minutes, running power, VO₂ max, body mass and blood pressure. |
+| Manual XML import | Heart rate, resting HR, HRV, respiration, oxygen saturation, sleep, VO₂ max, sleeping breathing disturbances and sleeping wrist temperature. |
+| ECG Studio | The supplied Apple Health 512 Hz, µV CSV format, in the electrocardiograms subfolder. |
+| Demo only | CPAP Performance uses generated examples. Lab Biomarkers labels missing tests with FAKE previews. A missing-range trend can also show an individually labeled fake preview. |
+
+> A metric can be stored without being charted. Sleeping wrist temperature is a useful example: the manual importer recognizes it, but the current snapshot does not plot it.
+
+## 05 / Read the graphs like an experiment
+**Overview Terminal.** Drag across the heart lines to compare values on a selected day. The CPAP card is a separate generated example. In the hourly map, each column is a date and each row is a local hour. Color shows average pulse. The lower stripe marks the sleep stage with the most recorded time in that hour. Blank space means missing data.
+
+**Sleep & Recovery, Cardio & HRV, Respiratory, Training & Recovery.** Compare the time series with a scatter plot or surface, then check the dated rows below. The dashboard uses daily means for many metrics, totals exercise minutes and merges overlapping sleep intervals. Sleep is grouped by local noon-to-noon periods. Manual heart charts can show individual observations instead.
+
+**3D Explorer.** Choose X, Y and Z. Start with **Points** to see the input samples. Drag to rotate, change **Zoom**, then compare **Wireframe** and **Surface**. Use **Reset** to return to the default camera. Axes are rescaled independently. The colored sheet estimates intermediate heights, including areas with few samples.
+
+**Correlation Matrix.** Select a cell to compare two series. The number n counts dates with both measurements. Pearson r summarizes linear association from −1 to +1. It requires at least three paired dates and variation in both series. A dash is not a zero. Correlation does not establish cause.
+
+**ECG Studio.** Pick a recording, move **Position**, adjust **Window**, and drag the trace to inspect time and voltage. The 3D view stacks one-second strips and uses every eighth sample. Use the 2D trace for individual samples.
+
+**CPAP Performance and Lab Biomarkers.** Practice rotation, selection and table reading. CPAP examples and orange FAKE cards are generated. Lab Biomarkers uses saved blood results wherever available. Fake trend previews never enter the saved records or the recorded-data correlation matrix.
+
+> Small experiment: if HRV exists on Monday and Tuesday, but sleep exists only on Tuesday and Wednesday, the pair has just one shared date. Both charts can have two points while the correlation stays blank.
+
+## 06 / Blood tests and lab reports
+**Blood Tests** holds your ordered tests and saved results. **Lab Biomarkers** reads the same saved results. Choose ALL to see the entire history. Drag a graph to inspect values, switch to Bars, or turn off Show FAKE previews. Each component and unit has its own series. Missing tests use an orange FAKE illustration without medical units. Saving a result replaces that test’s preview.
+
+A request tells a lab what to measure. A report tells you what it measured. The date on the request is the order date. Use the actual specimen collection date when recording a result.
+
+**Import a PDF or photo with Apple Vision**
+
+1. Open **Blood Tests → Import PDF or photos…**. Select one or more local files, up to 20 pages total. Use an unlocked PDF, JPEG, PNG or HEIC. For a photo, keep the page flat, evenly lit and in focus.
+2. Wait for the on-device scan. Switch between **Original** and **Vision text**, zoom in, and use the page picker to inspect every page. Check the patient identity before including any row. A test request without measurements is not a results report.
+3. Match each draft to the correct ordered test. Check the **result**, **unit** and **collection date** directly against the original. Type dates as DD/MM/YYYY. A missing or ambiguous date needs manual verification. Use **Add missing result** to enter a row that Vision missed.
+4. Enter separate components for multi-part tests. For example, keep total and direct bilirubin separate. Use the report’s spelling consistently. Never substitute the reference interval for a result. Do not convert a less-than or greater-than result to an exact number.
+5. Check **Reviewed • include in save** for every result you want. Corrections clear the check. Look at the total selected across all pages, then click **Save reviewed results**. Unchecked rows are discarded. **Cancel** lets you discard all drafts without saving.
+
+**Example with invented values.** If the report says 5,2 mmol/L but Vision suggests 52, change the value to 5,2 and confirm the unit before checking the row. Both comma and point mean a decimal separator. For a printed count of 150 000, enter 150000 without grouping marks.
+
+**Duplicates and privacy.** Only one result per test component and collection day is allowed. Use Edit on an existing entry to correct it. Reports are processed locally. The app saves reviewed measurements, not the PDF, photo or extracted page text. Keep your original reports for verification.
+
+**Enter a result manually**
+
+1. Select **Blood Tests** in the sidebar. Search by the Portuguese test name or the eight-digit code. Turn on **Pending only** for tests with no recorded entries.
+2. Choose a test. For a panel such as Hemograma completo or Bilirrubinas total e frações, enter each component separately using the exact component name printed on the report.
+3. Select the collection date. Enter the numeric result and its unit exactly as reported. Use a decimal comma or point and omit thousands separators. Only exact, nonnegative numbers are supported. Leave qualified results such as <5 or >100 out of this numeric form.
+4. Click **Save result**. Use **Edit** on the history row to correct it. The app permits one entry per test component per calendar day.
+5. Select a component and unit under **Trend**. Drag across the chart to inspect the nearest recorded point. The chart covers all collection dates, independently of the dashboard timeframe.
+
+**Example.** If the same report lists three bilirubin components, save three entries using their separate component names. On the next report, use the same spellings and units to continue each series. The app keeps different units separate. It does not convert them.
+
+**Reading the counter.** A panel counts as entered after its first component. Check the source report to confirm you entered every component. Pending means only that no value has been saved for this test. The separate cardiac exams disclosure lists requests, without assuming that the exams were performed.
+
+**Local storage.** Reviewed and manually entered results are stored in SwiftData. The order list is stored separately in lab-order.json in the private app container. Keep both when migrating to another Mac. The temporary import exercise does not change the blood test history.
+
+## 07 / Troubleshooting and technical notes
+| Symptom | First check |
+| --- | --- |
+| Old Through date | Confirm the new export contains a supported measurement and that export.xml is one folder below the connected parent. A ZIP alone is insufficient. |
+| Refresh failed | Finish copying all files. Check that every matching folder contains a complete XML file and compatible ECG CSVs. Reconnect the folder and refresh. The previous good snapshot is retained on a parse failure. |
+| A FAKE chart appears | Select ALL and check recorded dates. A fake preview is excluded from real summaries. CPAP remains demo-only. Lab Biomarkers switches to saved results after entry. |
+| Imported but no new point | Check Dup, Unsupported and Invalid. Verify whether you are looking at the folder snapshot or the manual SwiftData view. |
+| Controls seem crowded | Click the percentage to restore 100%, expand the window or use Settings. Keyboard shortcuts are ⌘−, ⌘= and ⌘0. |
+
+**For developers.** The sandbox snapshot is dashboard-v1.json under Application Support. DashboardRefresh.swift handles folder scans and parsing. HealthTerminal.swift controls chart selection and units. AppleHealthTypeMap.swift and MetricRegistry.swift serve the separate importer and catalog. The manual database uses SwiftData with CloudKit disabled.
+
+**Adding a metric safely.** Identify the exact HealthKit identifier and units. Choose an aggregation appropriate to the measurement. Add normalization, deduplication and missing-data tests with synthetic fixtures. Update the relevant import paths, registry, display unit and chart. Refresh the snapshot or reimport the original XML as appropriate. Do not substitute a generated number for a recorded observation.
+
+**Privacy.** Export archives, ECG files, screenshots and saved snapshots can contain sensitive information. Keep them out of source control. The graphs are descriptive tools for exploring data, not a diagnosis.
