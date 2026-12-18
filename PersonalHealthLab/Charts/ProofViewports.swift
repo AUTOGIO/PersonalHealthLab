@@ -12,66 +12,71 @@ struct HRVRestingHeartRateViewport: View, Viewport {
     var title: String { "HRV SDNN and resting heart rate" }
 
     @Environment(AppState.self) private var appState
-    @State private var selection: Date?
 
     var body: some View {
         let pair = appState.data.alignedNights(timeframe: appState.timeframe)
-        VStack(alignment: .leading, spacing: 8) {
-            Text(appState.usingImportedData ? "Imported data" : "Synthetic demo data")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            readout(pair)
-            seriesChart(pair.hrv, domain: pair.xDomain, tint: Color(red: 0.35, green: 0.78, blue: 0.95))
-            seriesChart(pair.restingHeartRate, domain: pair.xDomain, tint: Color(red: 0.95, green: 0.72, blue: 0.35))
+        LinkedTrends(pair: pair)
+            .id(appState.timeframe.rawValue + String(appState.usingImportedData))
+    }
+}
+
+private struct LinkedTrends: View {
+    let pair: AlignedNightPair
+    @State private var selection: Date?
+    @State private var dots = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Toggle("Samples", isOn: $dots).toggleStyle(.checkbox)
+                Spacer()
+                Button("Latest") { selection = nil }.disabled(selection == nil)
+            }
+            .font(.caption)
+            seriesChart(pair.hrv, tint: .mint)
+            seriesChart(pair.restingHeartRate, tint: .orange)
+            Text("Drag either plot to inspect the nearest sample in each series.")
+                .font(.caption).foregroundStyle(.secondary)
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Synthetic HRV SDNN and resting heart rate")
     }
 
-    private func readout(_ pair: AlignedNightPair) -> some View {
-        Group {
-            if let selection,
-               let hrv = pair.hrv.nearest(to: selection),
-               let resting = pair.restingHeartRate.nearest(to: selection) {
-                HStack(spacing: 16) {
-                    Text(hrv.date.formatted(Self.nightFormat)).monospacedDigit()
-                    Text("HRV \(hrv.value.formatted(.number.precision(.fractionLength(1)))) ms").monospacedDigit()
-                    Text("Resting HR \(resting.value.formatted(.number.precision(.fractionLength(1)))) count/min").monospacedDigit()
+    private func seriesChart(_ series: TimeSeries, tint: Color) -> some View {
+        let sample = selection.flatMap { series.nearest(to: $0) } ?? series.points.last
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(series.displayName).font(.headline)
+                Spacer()
+                if let sample {
+                    Text(sample.value.formatted(.number.precision(.fractionLength(1))) + " " + series.unit)
+                        .font(.title3.monospacedDigit().bold()).foregroundStyle(tint)
                 }
-                .font(.callout)
+            }
+            if let sample {
+                Text(sample.date.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Chart {
+                    LinePlot(series.points, x: .value("Time", \.date), y: .value(series.displayName, \.value))
+                        .foregroundStyle(tint)
+                    if dots {
+                        PointPlot(series.points, x: .value("Time", \.date), y: .value(series.displayName, \.value))
+                            .symbolSize(14).foregroundStyle(tint)
+                    }
+                    if let selection {
+                        RuleMark(x: .value("Cursor", selection))
+                            .foregroundStyle(.white.opacity(0.5)).lineStyle(StrokeStyle(dash: [4, 3]))
+                    }
+                    PointMark(x: .value("Time", sample.date), y: .value(series.displayName, sample.value))
+                        .symbolSize(65).foregroundStyle(tint)
+                }
+                .chartXScale(domain: pair.xDomain)
+                .chartXSelection(value: $selection)
+                .chartPlotStyle { $0.background(tint.opacity(0.035)) }
+                .chartXAxis { nightAxis }
+                .chartYAxis { valueAxis }
+                .frame(height: 146)
             } else {
-                Text("Drag across either chart. The vertical line stays on the same night in both.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("No samples available").foregroundStyle(.secondary).frame(height: 146)
             }
-        }
-    }
-
-    private func seriesChart(_ series: TimeSeries, domain: ClosedRange<Date>, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("\(series.displayName) (\(series.unit))")
-                .font(.headline)
-            Chart {
-                LinePlot(
-                    series.points,
-                    x: .value("Night", \.date),
-                    y: .value(series.displayName, \.value)
-                )
-                .foregroundStyle(tint)
-                if let selection {
-                    RuleMark(x: .value("Selected night", selection))
-                        .foregroundStyle(Color.white.opacity(0.9))
-                        .lineStyle(StrokeStyle(lineWidth: 1))
-                }
-            }
-            .chartXScale(domain: domain)
-            .chartXSelection(value: $selection)
-            .chartPlotStyle { plot in
-                plot.background(Color.black)
-            }
-            .chartXAxis { nightAxis }
-            .chartYAxis { valueAxis }
-            .frame(minHeight: 200)
         }
     }
 
@@ -94,11 +99,6 @@ struct HRVRestingHeartRateViewport: View, Viewport {
         }
     }
 
-    private static let nightFormat = Date.FormatStyle(
-        date: .abbreviated,
-        time: .omitted,
-        timeZone: TimeZone(secondsFromGMT: 0)!
-    )
 }
 
 struct SleepRecoveryScatterViewport: View, Viewport {
@@ -110,6 +110,8 @@ struct SleepRecoveryScatterViewport: View, Viewport {
     var title: String { "Sleep duration, HRV SDNN, resting heart rate" }
 
     @Environment(AppState.self) private var appState
+
+    @State private var size = 0.04
 
     var body: some View {
         let scatter = appState.data.sleepRecoveryScatter(timeframe: appState.timeframe)
@@ -131,10 +133,15 @@ struct SleepRecoveryScatterViewport: View, Viewport {
                     z: .value(scatter.zLabel, point.z)
                 )
                 .symbol(.sphere)
-                .symbolSize(0.04)
+                .symbolSize(size)
                 .foregroundStyle(Color(red: 0.45, green: 0.78, blue: 0.95))
             }
-            .frame(minHeight: 360)
+            .frame(height: 330)
+            HStack {
+                Text("Point size").font(.caption)
+                Slider(value: $size, in: 0.015...0.09).accessibilityLabel("Point size")
+                Button("Reset size") { size = 0.04 }
+            }
         }
         .accessibilityLabel("Synthetic 3D scatter of sleep duration, HRV SDNN, and resting heart rate")
     }

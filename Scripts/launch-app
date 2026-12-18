@@ -1,0 +1,4 @@
+#!/bin/zsh
+# Open the installed PersonalHealthLab dashboard.
+set -eu
+exec /usr/bin/open --env PHL_WORKSPACE=labs "$HOME/Applications/PersonalHealthLab.app"

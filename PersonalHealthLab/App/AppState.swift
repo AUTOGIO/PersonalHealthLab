@@ -9,6 +9,13 @@ nonisolated enum Workspace: String, CaseIterable, Identifiable, Hashable, Sendab
     case sleep
     case cardio
     case correlation
+    case respiratory
+    case therapy
+    case training
+    case ecg
+    case blood
+    case labs
+    case space
     case ingestion
     case library
     case settings
@@ -18,9 +25,16 @@ nonisolated enum Workspace: String, CaseIterable, Identifiable, Hashable, Sendab
     var title: String {
         switch self {
         case .overview: "Overview Terminal"
-        case .sleep: "Sleep & CPAP Lab"
+        case .sleep: "Sleep & Recovery"
         case .cardio: "Cardio & HRV"
         case .correlation: "Correlation Matrix"
+        case .respiratory: "Respiratory"
+        case .therapy: "CPAP Performance"
+        case .training: "Training & Recovery"
+        case .ecg: "ECG Studio"
+        case .blood: "Blood Tests"
+        case .labs: "Lab Biomarkers"
+        case .space: "3D Explorer"
         case .ingestion: "Data Ingestion"
         case .library: "Metric Library"
         case .settings: "Settings"
@@ -33,6 +47,13 @@ nonisolated enum Workspace: String, CaseIterable, Identifiable, Hashable, Sendab
         case .sleep: "bed.double"
         case .cardio: "heart"
         case .correlation: "square.grid.3x3"
+        case .respiratory: "lungs"
+        case .therapy: "wind"
+        case .training: "figure.run"
+        case .ecg: "waveform.path.ecg"
+        case .blood: "drop.fill"
+        case .labs: "testtube.2"
+        case .space: "cube"
         case .ingestion: "square.and.arrow.down"
         case .library: "books.vertical"
         case .settings: "gearshape"
@@ -59,7 +80,7 @@ nonisolated enum DatasetFilter: String, CaseIterable, Identifiable, Hashable, Se
 @Observable
 @MainActor
 final class AppState {
-    var workspace: Workspace = .overview
+    var workspace: Workspace = Workspace(rawValue: ProcessInfo.processInfo.environment["PHL_WORKSPACE"] ?? "") ?? .overview
     var timeframe: Timeframe = .thirtyDays
     var dataset: DatasetFilter = .combined
     var inspectorPresented = false

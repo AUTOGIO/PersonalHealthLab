@@ -39,21 +39,36 @@ struct OverviewWorkspace: View {
             switch appState.dataset {
             case .combined, .appleWatch:
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        Text(appState.dataset.title)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        ForEach(ViewportRegistry.entries) { entry in
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(entry.title).font(.title3)
-                                Text("Tier \(entry.tier.rawValue)")
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                entry.makeBody()
+                    VStack(alignment: .leading, spacing: 16) {
+                        HStack {
+                            Label("OVERVIEW TERMINAL", systemImage: "waveform.path.ecg")
+                                .font(.headline.monospaced()).foregroundStyle(.mint)
+                            Spacer()
+                            Text(appState.dataset.title)
+                            Text(appState.usingImportedData ? "Imported" : "Synthetic demo")
+                                .foregroundStyle(.orange)
+                        }
+                        .font(.caption.monospaced())
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 430), spacing: 14)], alignment: .leading, spacing: 14) {
+                            ForEach(ViewportRegistry.entries) { entry in
+                                VStack(alignment: .leading, spacing: 12) {
+                                    Text(entry.title).font(.headline)
+                                    Divider()
+                                    if appState.usingImportedData && entry.tier == .tier2 {
+                                        ContentUnavailableView("Night alignment pending", systemImage: "cube",
+                                            description: Text("The 3D plot needs sleep, HRV and resting heart rate matched by night."))
+                                    } else {
+                                        entry.makeBody()
+                                    }
+                                }
+                                .padding(16)
+                                .frame(maxWidth: .infinity, minHeight: 525, alignment: .topLeading)
+                                .background(Color(red: 0.035, green: 0.065, blue: 0.085), in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(.mint.opacity(0.22)))
                             }
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(2)
                 }
                 .scrollContentBackground(.hidden)
             case .airMini:

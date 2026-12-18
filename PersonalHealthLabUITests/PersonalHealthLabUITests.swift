@@ -14,6 +14,7 @@ struct PersonalHealthLabUITests {
 
     init() {
         // UI tests must launch the application that they test.
+        app.launchEnvironment["PHL_WORKSPACE"] = "overview"
         app.launch()
     }
 

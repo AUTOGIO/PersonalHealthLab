@@ -1,0 +1,614 @@
+import SwiftUI
+import Charts
+import Accelerate
+
+nonisolated struct HealthSnapshot: Codable, Sendable {
+    let series: [String:[String:Double]]
+    let ecgs: [String:[Double]]
+    var hourlyPulse:[String:Double]? = nil
+    var sleepStages:[String:String]? = nil
+    static let examples: [String:[Double]] = {
+        let ranges = ["AHI": 1.0...9, "Usage": 3.0...9, "Leak": 1.0...25, "Pressure": 5.0...15,
+                      "Glucose": 75.0...125, "Ferritin": 40.0...150, "LDL": 70.0...145, "HbA1c": 4.0...7]
+        return ranges.mapValues { range in (0..<90).map { _ in Double.random(in: range) } }
+    }()
+    static let previews: [String:[Double]] = {
+        let ranges:[String:ClosedRange<Double>] = ["Body mass":60...85,"Systolic":100...140,"Diastolic":60...95,"HRV":20...80,"Pulse":60...120,"Resting HR":50...85,"Sleep":4...9,"REM":0.5...2,"Deep":0.4...2,"Core":2...5,"SpO₂":92...100,"Respiration":10...20,"Power":100...300,"Exercise":5...90,"VO₂ max":25...55,"Disturbances":0...15,"Unspecified":1...6]
+        return ranges.mapValues { range in (0..<90).map { _ in Double.random(in:range) } }
+    }()
+    static let units = ["Pulse":"bpm","HRV":"ms","Resting HR":"bpm","Sleep":"h","Core":"h","REM":"h","Deep":"h","Respiration":"breaths/min","SpO₂":"%","Disturbances":"count","Exercise":"min","Power":"W","Body mass":"kg","Systolic":"mmHg","Diastolic":"mmHg","VO₂ max":"mL/kg/min","AHI":"events/h","Usage":"h","Leak":"L/min","Pressure":"cmH₂O","Glucose":"mg/dL","LDL":"mg/dL","Ferritin":"ng/mL","HbA1c":"%"]
+    static func correlation(_ x:[Double], _ y:[Double]) -> Double? {
+        guard x.count == y.count, x.count >= 3 else { return nil }
+        let a = vDSP.add(-vDSP.mean(x), x)
+        let b = vDSP.add(-vDSP.mean(y), y)
+        let scale = sqrt(vDSP.dot(a,a) * vDSP.dot(b,b))
+        return scale > 0 ? vDSP.dot(a,b)/scale : nil
+    }
+}
+
+struct HealthTerminal: View {
+    let snapshot: HealthSnapshot
+    let page: Workspace
+    let timeframe: Timeframe
+    @State private var hour = 0
+    @State private var inspected: String?
+    @State private var showDetails = true
+    @State private var cursor: Date?
+    @State private var size = 0.055
+    @State private var selectedPair = ["HRV","Sleep"]
+    @State private var bars = false
+    @State private var axes = ["Sleep","HRV","Resting HR"]
+    private let palette: [Color] = [.mint,.orange,.cyan,.purple,.pink,.indigo]
+    private let matrix = ["HRV","Sleep","Pulse","SpO₂","REM","Exercise"]
+    private var names: [String] {
+        switch page {
+        case .sleep: ["Sleep","Deep","REM","Core","HRV"]
+        case .cardio: ["Pulse","Resting HR","HRV","Body mass","Systolic","Diastolic"]
+        case .respiratory: ["SpO₂","Respiration","Disturbances"]
+        case .therapy: ["Usage","AHI","Pressure","Leak"]
+        case .training: ["Exercise","Pulse","HRV","Power","VO₂ max"]
+        case .labs: ["Glucose","LDL","Ferritin","HbA1c"]
+        case .correlation: selectedPair
+        case .space: axes
+        default: ["HRV","Resting HR","Sleep","SpO₂","Pulse","Exercise"]
+        }
+    }
+    private var demo: Bool { page == .therapy || page == .labs }
+    private static let formatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier:"en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+    let dates: [String:Date]
+    init(snapshot:HealthSnapshot,page:Workspace,timeframe:Timeframe) {
+        self.snapshot = snapshot
+        self.page = page
+        self.timeframe = timeframe
+        var parsed = [String:Date]()
+        for key in Set(snapshot.series.values.flatMap { $0.keys }) {
+            parsed[key] = Self.formatter.date(from:key)
+        }
+        dates = parsed
+    }
+    private var end: Date { dates.values.max() ?? Date.now }
+    private var start: Date {
+        Calendar.current.date(byAdding:.day,value:1-(timeframe.dayCount ?? 36500),to:end) ?? .distantPast
+    }
+    private func values(_ name:String) -> [Date:Double] {
+        var output = [Date:Double]()
+        if demo, let samples = HealthSnapshot.examples[name] {
+            for (i,v) in samples.prefix(timeframe.dayCount ?? 90).enumerated() {
+                if let d = Calendar.current.date(byAdding:.day,value: -i,to:end) { output[d] = v }
+            }
+        } else {
+            let dates = self.dates
+            let start = self.start
+            for (key,v) in snapshot.series[name] ?? [:] {
+                if let d = dates[key], d >= start { output[d] = v }
+            }
+        }
+        return output
+    }
+    var body: some View {
+        HStack(alignment:.top,spacing:0) {
+            dashboard
+            if showDetails {
+                Divider()
+                ScrollView { knowledge.padding(15) }
+                    .frame(width:234)
+                    .background(Color(red:0.045,green:0.059,blue:0.074))
+            }
+        }
+        .toolbar {
+            Button { showDetails.toggle() } label: { Image(systemName:"sidebar.right") }.help("Metric Knowledge Inspector")
+        }
+    }
+    private var knowledge: some View {
+        VStack(alignment:.leading,spacing:14) {
+            Text("Metric Knowledge Inspector").font(.headline)
+            Divider()
+            if page == .ecg {
+                Text("Lead I • ECG").foregroundStyle(.cyan)
+                Text("Apple Health CSV")
+                Text("512 samples / second")
+                Text("Amplitude in µV")
+                Text("Choose a recording, then drag the trace to inspect individual samples.")
+                Text("The 3D plot stacks consecutive one-second strips.")
+            } else {
+                let name = inspected.flatMap { names.contains($0) ? $0 : nil } ?? names[0]
+                let map = values(name)
+                let day = cursor.map { Calendar.current.startOfDay(for:$0) } ?? map.keys.max() ?? end
+                let unit = HealthSnapshot.units[name] ?? ""
+                Text(demo ? "FAKE • Demo values" : "Apple Health • Daily").font(.caption.bold()).foregroundStyle(demo ? Color.orange : .mint)
+                Text(name).font(.title2.bold())
+                Text((map[day]?.formatted(.number.precision(.fractionLength(2))) ?? "—") + " " + unit).font(.title.monospacedDigit()).foregroundStyle(.cyan)
+                Text(Self.formatter.string(from:day)).foregroundStyle(.secondary)
+                Divider()
+                Text("Selected range").font(.headline)
+                Text((demo ? "Generated days" : "Observed days") + "  ·  \(map.count)")
+                if map.isEmpty { Text("No recorded samples. Fake previews are excluded.").foregroundStyle(.orange) }
+                if !map.isEmpty {
+                    Text("Mean  ·  " + vDSP.mean(Array(map.values)).formatted(.number.precision(.fractionLength(2))) + " " + unit)
+                    Text("Minimum  ·  " + (map.values.min() ?? 0).formatted(.number.precision(.fractionLength(2))))
+                    Text("Maximum  ·  " + (map.values.max() ?? 0).formatted(.number.precision(.fractionLength(2))))
+                }
+                Divider()
+                Text("Metric Registry").font(.headline)
+                ForEach(Array(names.enumerated()),id:\.offset) { i,item in
+                    Button { inspected = item } label: {
+                        HStack {
+                            Circle().fill(palette[i%palette.count]).frame(width:7,height:7)
+                            Text(item)
+                            Spacer()
+                            Text(HealthSnapshot.units[item] ?? "").foregroundStyle(.secondary)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+                Divider()
+                Text(demo ? "Generated values for interaction testing. Excluded from recorded-data analysis." : "Missing records remain blank. A surface estimates intermediate heights between samples. Daily associations do not establish causation.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading).textSelection(.enabled)
+    }
+    private var dashboard: some View {
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+                HStack {
+                    Label(demo ? "FAKE • RANDOM TEST DATA" : "APPLE HEALTH  /  LOCAL SNAPSHOT",systemImage:demo ? "exclamationmark.triangle" : "lock.fill")
+                        .foregroundStyle(demo ? Color.orange : .mint)
+                        .accessibilityIdentifier("source-" + page.rawValue)
+                    Spacer()
+                    if page != .ecg {
+                        Toggle("Bars",isOn:$bars).toggleStyle(.switch)
+                        Button("Latest") { cursor = nil }
+                    }
+                }.font(.headline.monospaced())
+                if page == .ecg {
+                    ECGPanel(snapshot:snapshot)
+                } else {
+                    Text(demo ? "Generated examples only • separate from recorded data" : "Through \(end.formatted(date:.abbreviated,time:.omitted)) • Daily means, exercise totals and sleep hours by wake day • Drag to inspect")
+                        .foregroundStyle(.secondary)
+                    if page == .correlation {
+                        HStack(alignment:.top) {
+                            terrain
+                            scatter
+                        }
+                        heatmap
+                    }
+                    if page == .space {
+                        HStack {
+                            ForEach(0..<3,id:\.self) { i in
+                                Picker(["X","Y","Z"][i],selection:$axes[i]) {
+                                    ForEach(snapshot.series.keys.sorted(),id:\.self) { Text($0) }
+                                }
+                            }
+                        }
+                    }
+                    if page == .overview {
+                        HStack(alignment:.top,spacing:12) {
+                            VStack(spacing:12) {
+                                pairedTrend("HRV","Resting HR",fake:false)
+                                pairedTrend("AHI","Usage",fake:true)
+                            }
+                            cloud
+                        }
+                    } else if page == .labs {
+                        HStack(alignment:.top) { trend("Glucose",.orange); labBars }
+                    } else if [.sleep,.training,.respiratory,.therapy].contains(page) {
+                        HStack(alignment:.top,spacing:12) { cloud; scatter }
+                    } else if page == .space {
+                        cloud
+                    } else {
+                        HStack(alignment:.top,spacing:14) {
+                            VStack(spacing:12) {
+                                ForEach(Array(names.prefix(2).enumerated()),id:\.offset) { i,name in
+                                    trend(name,palette[i])
+                                }
+                            }
+                            if page != .correlation { cloud.frame(maxWidth:.infinity) }
+                        }
+                    }
+                    if page == .space || page == .overview || page == .sleep {
+                        if let pulse = snapshot.hourlyPulse, !pulse.isEmpty { hourlyGrid(pulse) }
+                        else { activityMap }
+                    }
+                    LazyVGrid(columns:[GridItem(.adaptive(minimum:320),spacing:14)],spacing:14) {
+                        ForEach(Array(names.dropFirst(extraStart).enumerated()),id:\.offset) { i,name in
+                            trend(name,palette[(i+2)%palette.count])
+                        }
+                    }
+                    ScrollView(.horizontal) { audit }
+                }
+            }.padding(18)
+        }.background(Color(red:0.018,green:0.032,blue:0.047))
+    }
+    private func pairedTrend(_ first:String,_ second:String,fake:Bool) -> some View {
+        let a = fake ? exampleMap(HealthSnapshot.examples[first] ?? []) : values(first)
+        let b = fake ? exampleMap(HealthSnapshot.examples[second] ?? []) : values(second)
+        let dates = Set(a.keys).union(b.keys).sorted()
+        let focus = cursor.map { Calendar.current.startOfDay(for:$0) } ?? dates.last ?? end
+        let one = segmentIDs(a.keys.sorted()), two = segmentIDs(b.keys.sorted())
+        return VStack(alignment:.leading,spacing:6) {
+            Text(fake ? "FAKE • CPAP test data" : "HRV SDNN & Resting Heart Rate")
+                .font(.headline).foregroundStyle(fake ? Color.orange : .white)
+            HStack {
+                Text(first + "  " + (a[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[first] ?? "")).foregroundStyle(.mint)
+                Spacer()
+                Text(second + "  " + (b[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[second] ?? "")).foregroundStyle(.orange)
+            }.font(.caption.monospacedDigit())
+            Chart {
+                ForEach(dates,id:\.self) { d in
+                    if let v = b[d] {
+                        if fake || bars {
+                            BarMark(x:.value("Day",d,unit:.day),y:.value(second,v)).foregroundStyle(.orange.opacity(0.6))
+                        } else {
+                            LineMark(x:.value("Day",d),y:.value(second,v),series:.value("Series","b\(two[d] ?? 0)")).foregroundStyle(.orange)
+                        }
+                    }
+                    if let v = a[d] {
+                        LineMark(x:.value("Day",d),y:.value(first,v),series:.value("Series","a\(one[d] ?? 0)")).foregroundStyle(.mint)
+                        PointMark(x:.value("Day",d),y:.value(first,v)).symbolSize(d == focus ? 66 : 8).foregroundStyle(.mint)
+                    }
+                }
+                if cursor != nil { RuleMark(x:.value("Day",focus)).foregroundStyle(.white.opacity(0.6)) }
+            }.chartXSelection(value:$cursor).frame(height:124)
+            Text(Self.formatter.string(from:focus)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        }.panel()
+    }
+    private var extraStart: Int {
+        if page == .labs { return 1 }
+        return [.sleep,.training,.respiratory,.therapy,.space].contains(page) ? 0 : 2
+    }
+    private var labBars:some View {
+        let date = cursor.map { Calendar.current.startOfDay(for:$0) } ?? end
+        return VStack(alignment:.leading) {
+            Text("FAKE  /  Biomarker position in demo range").font(.headline)
+            ForEach(names,id:\.self) { name in
+                let map = values(name)
+                let low = map.values.min() ?? 0
+                let high = map.values.max() ?? 1
+                if let v = map[date] {
+                    HStack {
+                        Text(name).frame(width:64,alignment:.leading)
+                        ProgressView(value:(v-low)/max(0.001,high-low)).tint(.mint)
+                        Text(v.formatted(.number.precision(.fractionLength(1)))).monospacedDigit()
+                    }.padding(.vertical,6)
+                }
+            }
+            Text("Sample minimum to maximum • No clinical thresholds").font(.caption)
+        }.panel()
+    }
+    private var scatter:some View {
+        let pair = page == .sleep ? ["Sleep","HRV"] : Array(names.prefix(2))
+        let a = values(pair[0]), b = values(pair[1])
+        let days = a.keys.filter { b[$0] != nil }.sorted()
+        let r = HealthSnapshot.correlation(days.compactMap { a[$0] },days.compactMap { b[$0] })
+        return VStack(alignment:.leading,spacing:10) {
+            Text((demo ? "FAKE  /  " : "") + pair.joined(separator:" × ")).font(.headline)
+            Text("Pearson r  " + (r?.formatted(.number.precision(.fractionLength(3))) ?? "—") + "    n = \(days.count)").font(.title3.monospacedDigit()).foregroundStyle(.cyan)
+            Chart(days,id:\.self) { day in
+                PointMark(x:.value(pair[0],a[day]!),y:.value(pair[1],b[day]!))
+                    .foregroundStyle(cursor.map { Calendar.current.isDate($0,inSameDayAs:day) } == true ? Color.orange : .mint)
+                    .symbolSize(36)
+            }.chartXAxisLabel(pair[0]).chartYAxisLabel(pair[1]).frame(height:308)
+                .chartOverlay { proxy in
+                    GeometryReader { geo in
+                        Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance:0).onChanged { event in
+                            guard let frame = proxy.plotFrame else { return }
+                            let origin = geo[frame].origin
+                            func distance(_ day:Date) -> Double {
+                                guard let pt = proxy.position(for:(x:a[day]!,y:b[day]!)) else { return .infinity }
+                                return hypot(pt.x+origin.x-event.location.x,pt.y+origin.y-event.location.y)
+                            }
+                            cursor = days.min { distance($0) < distance($1) }
+                        })
+                    }
+                }
+            Text(cursor.map { Self.formatter.string(from:$0) } ?? "Drag to select a day").font(.caption)
+        }.panel()
+    }
+    private var terrain:some View {
+        let maps = matrix.map(values)
+        var points = [SIMD3<Float>]()
+        for i in matrix.indices {
+            for j in matrix.indices {
+                let dates = maps[i].keys.filter { maps[j][$0] != nil }
+                if let r = HealthSnapshot.correlation(dates.compactMap { maps[i][$0] },dates.compactMap { maps[j][$0] }) {
+                    points.append(SIMD3(Float(i),Float(j),Float(r)))
+                }
+            }
+        }
+        return VStack(alignment:.leading) {
+            Text("Correlation terrain  /  Z = Pearson r").font(.headline)
+            Text("X, Y  •  " + matrix.joined(separator:" · ")).font(.caption)
+            if SurfaceGPU.shared != nil && !points.isEmpty { SurfacePanel(samples:points,selected:nil) }
+            else { Text("Use the matrix below for exact values.") }
+        }.panel()
+    }
+    private var audit: some View {
+        let maps = names.map(values)
+        let days = Set(maps.flatMap { $0.keys }).sorted(by:>)
+        return VStack(alignment:.leading,spacing:10) {
+            Text(demo ? "FAKE  /  Generated examples" : "Daily records  /  Select a row to inspect").font(.headline)
+            Grid(horizontalSpacing:16,verticalSpacing:6) {
+                GridRow {
+                    Text("Date")
+                    ForEach(names.indices,id:\.self) { i in
+                        Text(names[i] + " · " + (HealthSnapshot.units[names[i]] ?? ""))
+                    }
+                }.foregroundStyle(.mint)
+                ForEach(days,id:\.self) { day in
+                    GridRow {
+                        Text(Self.formatter.string(from: day))
+                        ForEach(maps.indices,id:\.self) { i in
+                            Text(maps[i][day]?.formatted(.number.precision(.fractionLength(2))) ?? "—")
+                                .frame(maxWidth:.infinity)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { cursor = day }
+                    .foregroundStyle(cursor.map { Calendar.current.isDate($0,inSameDayAs:day) } == true ? Color.orange : .white)
+                }
+            }.font(.caption.monospacedDigit()).textSelection(.enabled)
+        }.panel()
+    }
+    private func hourlyGrid(_ pulse:[String:Double]) -> some View {
+        let first = max(start,dates.values.min() ?? start)
+        let count = max(1,1 + (Calendar.current.dateComponents([.day],from:first,to:end).day ?? 0))
+        let days = (0..<count).compactMap { Calendar.current.date(byAdding:.day,value:$0,to:first) }
+        let keys = days.map { Self.formatter.string(from:$0) }
+        let stages = snapshot.sleepStages ?? [:]
+        let lo = pulse.values.min() ?? 0
+        let span = max(1,(pulse.values.max() ?? 1)-lo)
+        let chosen = cursor.map { Self.formatter.string(from:$0) + String(format:" %02d",hour) }
+        let colors:[String:Color] = ["Core":.indigo,"Deep":.purple,"REM":.cyan,"Unspecified":.gray]
+        return VStack(alignment:.leading,spacing:8) {
+            HStack {
+                Text("Heart rate & sleep stages").font(.headline)
+                Spacer()
+                ForEach(["Core","Deep","REM","Unspecified"],id:\.self) { key in
+                    Text("● " + key).foregroundStyle(colors[key] ?? .gray)
+                }
+            }
+            Text("Local hour  /  Mean pulse · Cool to warm  /  Lower stripe · Longest sleep stage  /  Blank · No sample").foregroundStyle(.secondary)
+            HStack {
+                VStack { Text("00"); Spacer(); Text("06"); Spacer(); Text("12"); Spacer(); Text("18"); Spacer(); Text("23") }.frame(height:190)
+                Canvas { context,size in
+                    let w = size.width/Double(count), h = size.height/24
+                    for (i,date) in keys.enumerated() {
+                        for j in 0..<24 {
+                            let code = date + String(format:" %02d",j)
+                            let cell = CGRect(x:Double(i)*w,y:Double(j)*h,width:max(1,w-0.7),height:h-0.4)
+                            if let value = pulse[code] {
+                                let t = (value-lo)/span
+                                context.fill(Path(cell),with:.color(Color(hue:0.56-0.53*t,saturation:0.84,brightness:0.4+t*0.6)))
+                            }
+                            if let stage = stages[code] {
+                                let stripe = CGRect(x:cell.minX,y:cell.midY,width:cell.width,height:h*0.48)
+                                context.fill(Path(stripe),with:.color(colors[stage] ?? .gray))
+                            }
+                            if code == chosen { context.stroke(Path(cell),with:.color(.white),lineWidth:1.5) }
+                        }
+                    }
+                }.frame(height:192).drawingGroup()
+                .overlay {
+                    GeometryReader { geo in
+                        Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance:0).onChanged { g in
+                            let i = Int(g.location.x/max(1,geo.size.width)*Double(days.count))
+                            hour = min(23,max(0,Int(g.location.y/8)))
+                            if days.indices.contains(i) { cursor = days[i] }
+                        })
+                    }
+                }
+            }
+            HStack {
+                Text(keys.first ?? "")
+                Spacer()
+                if let chosen {
+                    Text(chosen + ":00   " + (pulse[chosen]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " bpm   " + (stages[chosen] ?? "—"))
+                } else { Text("Drag to inspect a day and hour") }
+                Spacer()
+                Text(keys.last ?? "")
+            }
+        }.font(.caption.monospacedDigit()).panel()
+    }
+    private var activityMap: some View {
+        let maps = matrix.map(values)
+        let first = max(start,dates.values.min() ?? start)
+        let count = 1 + (Calendar.current.dateComponents([.day],from:first,to:end).day ?? 0)
+        let days = (0..<count).compactMap { Calendar.current.date(byAdding:.day,value:$0,to:first) }
+        return VStack(alignment:.leading) {
+            Text("Daily intensity  /  Each row scaled from its own low to high • Blank = missing").font(.headline)
+            HStack {
+                VStack(spacing:0) { ForEach(matrix,id:\.self) { Text($0).frame(height:22) } }.font(.caption)
+                Canvas { context, size in
+                    let w = size.width/Double(days.count)
+                    for (i,map) in maps.enumerated() {
+                        let lo = map.values.min() ?? 0
+                        let span = max(0.000001,(map.values.max() ?? 0)-lo)
+                        for (j,day) in days.enumerated() {
+                            guard let v = map[day] else { continue }
+                            let f = (v-lo)/span
+                            let rect = CGRect(x:Double(j)*w,y:Double(i)*22,width:max(1,w-1),height:20)
+                            context.fill(Path(rect),with:.color(Color(hue:0.59-0.48*f,saturation:0.8,brightness:0.45+0.55*f)))
+                        }
+                    }
+                }.frame(height:132).drawingGroup()
+                .overlay {
+                    GeometryReader { geo in
+                        Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance:0).onChanged { g in
+                            let i = Int(g.location.x/max(1,geo.size.width)*Double(days.count))
+                            if days.indices.contains(i) { cursor = days[i] }
+                        })
+                    }
+                }
+            }
+            Text(cursor.map { Self.formatter.string(from:$0) } ?? "Drag across the map to select a date").font(.caption)
+        }.panel()
+    }
+    private func segmentIDs(_ days:[Date]) -> [Date:Int] {
+        var ids = [Date:Int]()
+        var group = 0
+        for (i,d) in days.enumerated() {
+            if i > 0 && Calendar.current.dateComponents([.day],from:days[i-1],to:d).day != 1 { group += 1 }
+            ids[d] = group
+        }
+        return ids
+    }
+    private func exampleMap(_ samples:[Double]) -> [Date:Double] {
+        let anchor = end
+        var result = [Date:Double]()
+        for (i,sample) in samples.prefix(timeframe.dayCount ?? 90).enumerated() {
+            if let d = Calendar.current.date(byAdding:.day,value: -i,to:anchor) { result[d] = sample }
+        }
+        return result
+    }
+    private func trend(_ name:String,_ tint:Color) -> some View {
+        let actual = values(name)
+        let preview = actual.isEmpty && HealthSnapshot.previews[name] != nil
+        let map = preview ? exampleMap(HealthSnapshot.previews[name] ?? []) : actual
+        let days = map.keys.sorted()
+        let segments = segmentIDs(days)
+        let focus = cursor.map { Calendar.current.startOfDay(for:$0) } ?? days.last ?? end
+        return VStack(alignment:.leading,spacing:6) {
+            HStack {
+                Button(((demo || preview) ? "FAKE · " : "") + name) { inspected = name }.buttonStyle(.plain).foregroundStyle(tint)
+                Spacer()
+                Text((map[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[name] ?? ""))
+            }.font(.headline.monospacedDigit())
+            Text(preview ? "FAKE • No recorded samples in range" : "\(focus.formatted(date:.abbreviated,time:.omitted))  /  \(days.count) days").font(.caption).foregroundStyle(preview ? Color.orange : .secondary)
+            Chart {
+                ForEach(days,id:\.self) { d in
+                    if let v = map[d] {
+                        if bars {
+                            BarMark(x:.value("Date",d,unit:.day),y:.value(name,v)).foregroundStyle(tint)
+                        } else {
+                            LineMark(x:.value("Date",d),y:.value(name,v),series:.value("Run",segments[d] ?? 0)).foregroundStyle(tint.opacity(0.7))
+                            PointMark(x:.value("Date",d),y:.value(name,v)).symbolSize(d == focus ? 64 : 14).foregroundStyle(tint)
+                        }
+                    }
+                }
+                if cursor != nil { RuleMark(x:.value("Day",focus)).foregroundStyle(.white.opacity(0.6)) }
+            }.chartXScale(domain:(timeframe == .all ? (demo ? (days.first ?? start) : (dates.values.min() ?? start)) : start)...end)
+                .chartXSelection(value:$cursor).frame(height:136)
+                .overlay { if days.isEmpty { Text("No observations in this range") } }
+        }.panel()
+    }
+    private var cloud: some View {
+        let keys = page == .overview || page == .sleep ? ["Sleep","HRV","Resting HR"] : Array(names.prefix(3))
+        let x = values(keys[0]), y = values(keys[1]), z = values(keys[2])
+        let days = x.keys.filter { y[$0] != nil && z[$0] != nil }.sorted()
+        return VStack(alignment:.leading,spacing:10) {
+            Text((demo ? "FAKE  /  " : "") + "3D  •  \(days.count) matched days").font(.headline.monospaced())
+            HStack {
+                ForEach(0..<3,id:\.self) { i in
+                    let v = [x,y,z][i].values
+                    Text(["X","Y","Z"][i] + " " + keys[i] + " " + (v.min() ?? 0).formatted(.number.precision(.fractionLength(1))) + "–" + (v.max() ?? 0).formatted(.number.precision(.fractionLength(1))))
+                }
+            }.font(.caption).foregroundStyle(.secondary)
+            if days.isEmpty { ContentUnavailableView("No shared dates",systemImage:"cube") }
+            else if SurfaceGPU.shared != nil {
+                SurfacePanel(samples:days.map { SIMD3(Float(x[$0]!),Float(y[$0]!),Float(z[$0]!)) },
+                             selected:cursor.flatMap { day in days.firstIndex { Calendar.current.isDate($0,inSameDayAs:day) } })
+            } else {
+                Chart3D(days,id:\.self) { d in
+                    PointMark(x:.value(keys[0],x[d]!),y:.value(keys[1],y[d]!),z:.value(keys[2],z[d]!))
+                        .symbol(.sphere).symbolSize(size)
+                        .foregroundStyle(cursor.map { Calendar.current.isDate($0,inSameDayAs:d) } == true ? Color.orange : .mint)
+                }.frame(height:310)
+            }
+            if SurfaceGPU.shared == nil { HStack { Text("Drag to rotate"); Slider(value:$size,in:0.02...0.12).accessibilityLabel("Point size") } }
+        }.panel()
+    }
+    private var heatmap: some View {
+        let maps = matrix.map(values)
+        return VStack(alignment:.leading) {
+            Text("Pearson r  /  Select a cell to compare daily series • n = shared days • — = insufficient variation or n < 3")
+            Grid(horizontalSpacing:5,verticalSpacing:5) {
+                GridRow { Text(""); ForEach(matrix,id:\.self) { Text($0) } }
+                ForEach(matrix.indices,id:\.self) { i in
+                    GridRow {
+                        Text(matrix[i])
+                        ForEach(matrix.indices,id:\.self) { j in
+                            let days = maps[i].keys.filter { maps[j][$0] != nil }
+                            let r = HealthSnapshot.correlation(days.compactMap { maps[i][$0] },days.compactMap { maps[j][$0] })
+                            Button { selectedPair = [matrix[i],matrix[j]] } label: {
+                                Text((r?.formatted(.number.precision(.fractionLength(2))) ?? "—") + "  n=\(days.count)")
+                                    .frame(maxWidth:.infinity).padding(.vertical,8)
+                                    .background(((r ?? 0) < 0 ? Color.orange : .mint).opacity(0.08+0.58*abs(r ?? 0)),in:RoundedRectangle(cornerRadius:5))
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+            }.font(.caption.monospaced())
+        }.panel()
+    }
+}
+
+private extension View {
+    func panel() -> some View {
+        padding(14).frame(maxWidth:.infinity,alignment:.leading)
+            .background(Color(red:0.04,green:0.075,blue:0.095),in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(.mint.opacity(0.2)))
+    }
+}
+
+private struct ECGPanel: View {
+    let snapshot: HealthSnapshot
+    @State private var index = 0
+    @State private var offset = 0.0
+    @State private var seconds = 3.0
+    @State private var time: Double?
+    private struct Sample {
+        var seconds:Double
+        var voltage:Double
+    }
+    var body: some View {
+        let keys = snapshot.ecgs.keys.sorted(by:>)
+        if keys.indices.contains(index), let samples = snapshot.ecgs[keys[index]], samples.count > 1 {
+            let limit = max(0,samples.count-Int(seconds*512))
+            let first = min(limit,Int(offset))
+            let last = min(samples.count,first+Int(seconds*512))
+            VStack(alignment:.leading,spacing:16) {
+                Picker("Lead I  /  \(keys.count) ECGs",selection:$index) {
+                    ForEach(keys.indices,id:\.self) { Text(keys[$0]).tag($0) }
+                }.onChange(of:index) { offset = 0; time = nil }
+                Text("512 Hz  •  µV  /  Drag to inspect voltage")
+                let trace = (first..<last).map { Sample(seconds:Double($0)/512,voltage:samples[$0]) }
+                Chart {
+                    LinePlot(trace,x:.value("Seconds",\.seconds),y:.value("µV",\.voltage)).foregroundStyle(.mint)
+                    if let time {
+                        RuleMark(x:.value("Seconds",time)).foregroundStyle(.orange)
+                    }
+                }.frame(height:280).chartXSelection(value:$time)
+                if let time, (first..<last).contains(Int(time*512)) {
+                    Text("\(time, specifier:"%.3f") s  •  \(samples[Int(time*512)],specifier:"%.1f") µV").monospacedDigit()
+                }
+                Slider(value:$offset,in:0...Double(max(1,limit))) { Text("Position") }
+                Slider(value:$seconds,in:1...6,step:1) { Text("Window • \(Int(seconds)) s") }
+                Text("3D ECG • X seconds within strip  /  Y strip index  /  Z µV • Every eighth sample")
+                if SurfaceGPU.shared != nil {
+                    let sequence = Array(stride(from:first,to:last,by:8))
+                    let points = sequence.map { i in
+                        SIMD3(Float((i-first)%512)/512,Float((i-first)/512),Float(samples[i]))
+                    }
+                    SurfacePanel(samples:points,selected:time.map { (Int($0*512)-first)/8 })
+                } else {
+                    Text("Metal unavailable • Use the trace above")
+                }
+                Text("ECG recording timeline").font(.headline)
+                ForEach(keys.indices,id:\.self) { i in
+                    Button { index = i } label: {
+                        HStack {
+                            Image(systemName:i == index ? "waveform.circle.fill" : "waveform.circle")
+                            Text(keys[i])
+                            Spacer()
+                            Text((Double(snapshot.ecgs[keys[i]]?.count ?? 0)/512).formatted(.number.precision(.fractionLength(1))) + " s")
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain).foregroundStyle(i == index ? Color.mint : .secondary)
+                }
+            }.panel()
+        } else { Text("No ECG recordings available") }
+    }
+}

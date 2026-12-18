@@ -1,0 +1,132 @@
+import Testing
+@testable import PersonalHealthLab
+
+@MainActor
+struct TerminalTests {
+    @Test func pearsonKnownAnswers() {
+        let a = [1.0,2,3,4]
+        #expect(abs((HealthSnapshot.correlation(a,a) ?? 0)-1) < 1e-10)
+        #expect(abs((HealthSnapshot.correlation(a,Array(a.reversed())) ?? 0)+1) < 1e-10)
+        #expect(HealthSnapshot.correlation(a,[2,2,2,2]) == nil)
+        #expect(HealthSnapshot.correlation([1,2],[2,3]) == nil)
+    }
+    @Test func demoSeriesAreIsolated() {
+        #expect(Set(HealthSnapshot.examples.keys) == Set(["Usage","AHI","Pressure","Leak","Glucose","LDL","Ferritin","HbA1c"]))
+        #expect(HealthSnapshot.examples.values.allSatisfy { $0.count == 90 && $0.allSatisfy(\.isFinite) })
+    }
+}
+
+import Foundation
+extension TerminalTests {
+    @Test func metalPipeline() throws {
+        _ = try SurfaceGPU()
+        let points:[SIMD3<Float>] = [[1,2,3],[2,3,4],[4,3,6]]
+        let mesh = SurfaceFit.mesh(SurfaceFit.normalize(points),resolution:8)
+        #expect(mesh.count == 384)
+        #expect(mesh.allSatisfy { (0...1).contains($0.z) })
+        #expect(SurfaceFit.mesh([]).isEmpty)
+    }
+    @Test func changedFolderAndDuplicateSamples() throws {
+        let root = URL.temporaryDirectory.appending(path:UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let folder = root.appending(path:"apple_health_export_test")
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        let xml = folder.appending(path:"export.xml")
+        let record = #"<Record type="HKQuantityTypeIdentifierHeartRate" startDate="2026-01-01 00:00:00 +0000" endDate="2026-01-01 00:00:00 +0000" value="60"/>"#
+        try "<HealthData>\(record)\(record)</HealthData>".write(to:xml,atomically:true,encoding:.utf8)
+        let files = try SnapshotReader.files(root)
+        let before = try SnapshotReader.signature(files)
+        let reader = SnapshotReader()
+        let data = try reader.load(files)
+        #expect(data.series["Pulse"]?["2026-01-01"] == 60)
+        #expect(reader.seen.count == 1)
+        try "<HealthData>".write(to:xml,atomically:true,encoding:.utf8)
+        let after = try SnapshotReader.signature(files)
+        #expect(before != after)
+        #expect(throws: (any Error).self) { try SnapshotReader().load(files) }
+    }
+}
+
+import SwiftData
+extension TerminalTests {
+    @Test func temporaryStoresAreIndependent() throws {
+        let first = try HealthLabStore.makeContainer(inMemory:true)
+        let second = try HealthLabStore.makeContainer(inMemory:true)
+        #expect(first !== second)
+        #expect(first.configurations.allSatisfy { $0.isStoredInMemoryOnly })
+        #expect(try second.mainContext.fetchCount(FetchDescriptor<ImportBatch>()) == 0)
+        #expect(!StoreViewportData.hasImportedData(container:second))
+    }
+}
+
+extension TerminalTests {
+    @Test func guideExampleFromZero() async throws {
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!-- FAKE DATA ONLY. For the temporary import session. -->
+        <HealthData locale="en_US">
+          <ExportDate value="2026-01-04 00:00:00 +0000"/>
+          <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN" sourceName="FAKE Demo Watch" sourceVersion="1" device="Synthetic" unit="ms" creationDate="2026-01-01 12:00:00 +0000" startDate="2026-01-01 12:00:00 +0000" endDate="2026-01-01 12:00:00 +0000" value="44"/>
+          <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="FAKE Demo Watch" sourceVersion="1" device="Synthetic" unit="count/min" creationDate="2026-01-01 12:00:00 +0000" startDate="2026-01-01 12:00:00 +0000" endDate="2026-01-01 12:00:00 +0000" value="64"/>
+          <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN" sourceName="FAKE Demo Watch" sourceVersion="1" device="Synthetic" unit="ms" creationDate="2026-01-02 12:00:00 +0000" startDate="2026-01-02 12:00:00 +0000" endDate="2026-01-02 12:00:00 +0000" value="50"/>
+          <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="FAKE Demo Watch" sourceVersion="1" device="Synthetic" unit="count/min" creationDate="2026-01-02 12:00:00 +0000" startDate="2026-01-02 12:00:00 +0000" endDate="2026-01-02 12:00:00 +0000" value="61"/>
+          <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN" sourceName="FAKE Demo Watch" sourceVersion="1" device="Synthetic" unit="ms" creationDate="2026-01-03 12:00:00 +0000" startDate="2026-01-03 12:00:00 +0000" endDate="2026-01-03 12:00:00 +0000" value="46"/>
+          <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="FAKE Demo Watch" sourceVersion="1" device="Synthetic" unit="count/min" creationDate="2026-01-03 12:00:00 +0000" startDate="2026-01-03 12:00:00 +0000" endDate="2026-01-03 12:00:00 +0000" value="63"/>
+        </HealthData>
+        """
+        let url = FileManager.default.temporaryDirectory.appending(path:UUID().uuidString+".xml")
+        try xml.write(to:url,atomically:true,encoding:.utf8)
+        defer { try? FileManager.default.removeItem(at:url) }
+        let first = try HealthLabStore.makeContainer(inMemory:true)
+        let a = await SyncTestImport.run(url:url,container:first)
+        let b = await SyncTestImport.run(url:url,container:first)
+        #expect(a.recordsImported == 6 && a.duplicateCount == 0)
+        #expect(b.recordsImported == 0 && b.duplicateCount == 6)
+        #expect(StoreViewportData.hasImportedData(container:first))
+        let fresh = try HealthLabStore.makeContainer(inMemory:true)
+        let c = await SyncTestImport.run(url:url,container:fresh)
+        #expect(c.recordsImported == 6 && c.duplicateCount == 0)
+    }
+}
+
+extension TerminalTests {
+    @Test func manualLabNumbers() {
+        #expect(LabOrder.number("4,25") == 4.25)
+        #expect(LabOrder.number("0") == 0)
+        #expect(LabOrder.number("<3") == nil)
+        #expect(LabOrder.number("") == nil)
+    }
+}
+
+extension TerminalTests {
+    @Test func savedLabSeriesReplaceOnlyMatchingPreviews() throws {
+        let order = ["12345678 Example","87654321 Other"]
+        let empty = BiomarkerSeries.build([],order:order)
+        #expect(empty.count == 2 && empty.allSatisfy(\.fake))
+        let db = try HealthLabStore.makeContainer(inMemory:true)
+        let draft = LabDraft(page:0,evidence:"Synthetic",test:order[0],value:"5,2",unit:"mmol/L",date:"01/02/2025",checked:true)
+        try LabBatch.save([draft],tests:order,container:db)
+        let rows = try db.mainContext.fetch(FetchDescriptor<LabResult>())
+        let first = BiomarkerSeries.build(rows,order:order)
+        #expect(first.count == 2 && first.last?.fake == true)
+        #expect(first.first?.fake == false && first.first?.points.map(\.value) == [5.2])
+        let extra = LabResult(analyte:draft.analyte,value:0,unit:"mg/dL",collectedAt:.now,dataStatus:.recordedZero)
+        let mixed = BiomarkerSeries.build(rows+[extra],order:order)
+        #expect(mixed.filter { !$0.fake }.count == 2)
+        #expect(mixed.first { $0.id.unit == "mg/dL" }?.points.first?.value == 0)
+    }
+}
+
+import SwiftUI
+extension TerminalTests {
+    @Test func labDashboardRendersWithSyntheticSavedResult() throws {
+        let container = try HealthLabStore.makeContainer(inMemory:true)
+        let row = LabResult(analyte:"12345678|Synthetic marker",value:2.5,unit:"example",collectedAt:.now,dataStatus:.unverifiedEntry)
+        container.mainContext.insert(row)
+        try container.mainContext.save()
+        let screen = BiomarkerDashboard().environment(AppState()).modelContainer(container).frame(width:1080,height:720)
+        let image = ImageRenderer(content:screen).cgImage
+        #expect(image?.width == 1080)
+        #expect(image?.height == 720)
+    }
+}

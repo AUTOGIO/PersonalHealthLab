@@ -1,12 +1,20 @@
 // Layer: Views — macOS shell. Toolbar and sidebar use the system chrome. Analytical panes stay opaque.
 
 import SwiftData
+import UniformTypeIdentifiers
 import SwiftUI
 
 struct ContentView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
 
+    @AppStorage("dashboardTextPercent") private var textPercent = 100
+    @State private var testing = false
+    private var hostedUnitTests:Bool {
+        ProcessInfo.processInfo.environment["PHL_WORKSPACE"] == nil && Bundle.allBundles.contains(where: { $0.bundleURL.lastPathComponent == "PersonalHealthLabTests.xctest" })
+    }
+    @State private var feed = DashboardFeed()
+    @State private var useSnapshot = true
     var body: some View {
         @Bindable var appState = appState
         NavigationSplitView {
@@ -18,17 +26,30 @@ struct ContentView: View {
             .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
             .navigationTitle("Workspaces")
         } detail: {
-            detail
+            ScaledWorkspace(percent:textPercent) { if !hostedUnitTests { detail } }
                 .navigationTitle(appState.workspace.title)
                 .background(Color.black)
                 .preferredColorScheme(.dark)
         }
+        .frame(minWidth:1160,minHeight:580)
         .inspector(isPresented: $appState.inspectorPresented) {
             MetricInspector()
                 .inspectorColumnWidth(min: 280, ideal: 360, max: 440)
         }
+        .sheet(isPresented:$testing) { ImportSandbox(percent:textPercent) }
         .toolbar {
+            ToolbarItemGroup(placement:.automatic) {
+                Button { textPercent = max(80,textPercent-10) } label: { Image(systemName:"minus") }
+                    .accessibilityLabel("Decrease text size").help("Decrease text size").disabled(textPercent <= 80)
+                    .keyboardShortcut("-",modifiers:.command)
+                Button("\(textPercent)%") { textPercent = 100 }
+                    .help("Reset text size").keyboardShortcut("0",modifiers:.command)
+                Button { textPercent = min(150,textPercent+10) } label: { Image(systemName:"plus") }
+                    .accessibilityLabel("Increase text size").help("Increase text size").disabled(textPercent >= 150)
+                    .keyboardShortcut("=",modifiers:.command)
+            }
             ToolbarItemGroup(placement: .principal) {
+                if appState.workspace != .blood && appState.workspace != .labs {
                 Picker("Timeframe", selection: $appState.timeframe) {
                     ForEach(Timeframe.allCases) { timeframe in
                         Text(timeframe.rawValue).tag(timeframe)
@@ -37,18 +58,32 @@ struct ContentView: View {
                 .pickerStyle(.segmented)
                 .frame(width: 320)
                 .accessibilityLabel("Timeframe")
-
-                Picker("Dataset", selection: $appState.dataset) {
-                    ForEach(DatasetFilter.allCases) { dataset in
-                        Text(dataset.title).tag(dataset)
-                    }
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 360)
-                .accessibilityLabel("Dataset")
+
+                Menu(feed.status) {
+                    Button("Connect personal_health_data folder…") { feed.picking = true }
+                    Button("Start empty test session…") { testing = true }
+                    Button("Refresh now") { feed.start() }
+                    if feed.folder != nil { Button("Disconnect folder") { feed.disconnect() } }
+                }
+                if appState.workspace == .overview {
+                    Toggle("Local snapshot", isOn: $useSnapshot)
+                }
             }
         }
+        .fileImporter(isPresented:$feed.picking,allowedContentTypes:[.folder]) { result in
+            if case .success(let url) = result { feed.connect(url) }
+        }
+        .onOpenURL { url in
+            if url.isFileURL && url.lastPathComponent == "personal_health_data" {
+                feed.connect(url)
+            }
+        }
+        .onDisappear { feed.stop() }
         .task {
+            // Unit tests own their data. Don't run real export scans alongside the importer benchmarks.
+            if hostedUnitTests { return }
+            feed.start()
             appState.refreshViewportData(modelContainer: modelContext.container)
         }
     }
@@ -56,32 +91,36 @@ struct ContentView: View {
     @ViewBuilder
     private var detail: some View {
         switch appState.workspace {
-        case .overview:
+        case .overview where !useSnapshot:
             OverviewWorkspace()
-        case .sleep:
-            PlaceholderWorkspace(
-                title: "Sleep & CPAP Lab",
-                message: "Night-level sleep and therapy views are planned for a later phase."
-            )
-        case .cardio:
-            PlaceholderWorkspace(
-                title: "Cardio & HRV",
-                message: "Further cardio views are planned for a later phase. The Overview proof charts remain available."
-            )
-        case .correlation:
-            PlaceholderWorkspace(
-                title: "Correlation Matrix",
-                message: "No correlation is computed in this phase."
-            )
+        case .overview, .sleep, .cardio, .correlation, .respiratory, .therapy, .training, .ecg, .space:
+            if let snapshot = feed.snapshot {
+                HealthTerminal(snapshot: snapshot, page: appState.workspace, timeframe: appState.timeframe)
+                    .id(appState.workspace.rawValue + appState.timeframe.rawValue + String(feed.revision))
+            } else if appState.workspace == .overview {
+                OverviewWorkspace()
+            } else {
+                ContentUnavailableView("Local snapshot unavailable", systemImage: "externaldrive")
+            }
+        case .labs:
+            BiomarkerDashboard()
+        case .blood:
+            BloodTestsView()
         case .ingestion:
             DataIngestionWorkspace()
         case .library:
             MetricLibraryView()
         case .settings:
-            PlaceholderWorkspace(
-                title: "Settings",
-                message: "The store stays in the app sandbox. Signing, entitlements, and the App Sandbox are unchanged."
-            )
+            Form {
+                Section("Dashboard text size") {
+                    Stepper("\(textPercent)%",value:$textPercent,in:80...150,step:10)
+                    Button("Reset to 100%") { textPercent = 100 }
+                }
+                Section("Test an import from zero") {
+                    Text("Open a temporary database with no records. Your regular imports, snapshot and export files stay unchanged.")
+                    Button("Start empty test session…") { testing = true }
+                }
+            }.formStyle(.grouped)
         }
     }
 }

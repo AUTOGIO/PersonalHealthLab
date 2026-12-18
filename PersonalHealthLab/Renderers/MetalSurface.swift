@@ -1,0 +1,218 @@
+import SwiftUI
+import MetalKit
+
+nonisolated enum SurfaceFit {
+    static func normalize(_ samples:[SIMD3<Float>]) -> [SIMD3<Float>] {
+        guard let first = samples.first else { return [] }
+        let lo = samples.reduce(first,simd_min)
+        let hi = samples.reduce(first,simd_max)
+        return samples.map { p in
+            var q = SIMD3<Float>(repeating:0.5)
+            for i in 0..<3 where hi[i] > lo[i] { q[i] = (p[i]-lo[i])/(hi[i]-lo[i]) }
+            return q
+        }
+    }
+    static func mesh(_ samples:[SIMD3<Float>], resolution n:Int = 48) -> [SIMD4<Float>] {
+        guard samples.count >= 3, n > 0 else { return [] }
+        var grid = [SIMD4<Float>]()
+        for j in 0...n {
+            for i in 0...n {
+                let x = Float(i)/Float(n), y = Float(j)/Float(n)
+                var sum:Float = 0, weight:Float = 0
+                for p in samples {
+                    let dx = p.x-x, dy = p.y-y
+                    let w = 1/(0.006 + dx*dx + dy*dy)
+                    sum += w*w*p.z
+                    weight += w*w
+                }
+                grid.append(SIMD4(x,y,sum/weight,0))
+            }
+        }
+        var triangles = [SIMD4<Float>]()
+        triangles.reserveCapacity(n*n*6)
+        for j in 0..<n {
+            for i in 0..<n {
+                let a = j*(n+1)+i, b = a+n+1
+                for k in [a,a+1,b,b,a+1,b+1] { triangles.append(grid[k]) }
+            }
+        }
+        return triangles
+    }
+}
+
+@MainActor final class SurfaceGPU {
+    static let shared = try? SurfaceGPU()
+    let device:MTLDevice
+    let queue:MTLCommandQueue
+    let pipeline:MTLRenderPipelineState
+    let depth:MTLDepthStencilState
+    init() throws {
+        guard let gpu = MTLCreateSystemDefaultDevice(), let commands = gpu.makeCommandQueue() else { throw CocoaError(.featureUnsupported) }
+        device = gpu
+        queue = commands
+        let lib = try gpu.makeLibrary(source:"""
+        #include <metal_stdlib>
+        using namespace metal;
+        struct V { float4 pos [[position]]; float4 uv; float radius [[point_size]]; };
+        vertex V project(uint id [[vertex_id]], const device float4 *p [[buffer(0)]], constant float4 &c [[buffer(1)]]) {
+            float4 s = p[id];
+            float3 v = s.xyz - 0.5;
+            float a = v.x*cos(c.x)-v.y*sin(c.x);
+            float b = v.x*sin(c.x)+v.y*cos(c.x);
+            float h = v.z*0.72;
+            float2 screen = float2(a,b*sin(c.y)+h*cos(c.y));
+            V out;
+            out.pos = float4(screen*float2(c.w,1)*c.z,0.5+0.48*(b*cos(c.y)-h*sin(c.y)),1);
+            out.uv = s;
+            out.radius = s.w > 1.5 ? 14 : 6;
+            return out;
+        }
+        fragment float4 shade(V in [[stage_in]]) {
+            float t = in.uv.z;
+            float3 cold = float3(0.045,0.20,0.52);
+            float3 mid = float3(0.01,0.83,0.80);
+            float3 hot = float3(1,0.63,0.16);
+            float3 color = mix(mix(cold,mid,smoothstep(0.0,0.6,t)),hot,smoothstep(0.56,1.0,t));
+            if(in.uv.w < -0.1) return float4(0.12,0.22,0.26,1);
+            if(in.uv.w > 0.5) return float4(in.uv.w > 1.5 ? float3(1,0.5,0.02) : float3(0.92,1,1),1);
+            float2 uv = in.uv.xy * 24;
+            float2 line = abs(fract(uv+0.5)-0.5)/max(fwidth(uv),float2(0.001));
+            float mesh = 1-smoothstep(0.1,0.95,min(line.x,line.y));
+            return float4(color*(0.54+0.42*mesh)+0.12*mesh,1);
+        }
+        """,options:nil)
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = lib.makeFunction(name:"project")
+        descriptor.fragmentFunction = lib.makeFunction(name:"shade")
+        descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        descriptor.depthAttachmentPixelFormat = .depth32Float
+        pipeline = try gpu.makeRenderPipelineState(descriptor:descriptor)
+        let z = MTLDepthStencilDescriptor()
+        z.depthCompareFunction = .lessEqual
+        z.isDepthWriteEnabled = true
+        guard let d = gpu.makeDepthStencilState(descriptor:z) else { throw CocoaError(.featureUnsupported) }
+        depth = d
+    }
+}
+
+final class SurfaceCanvas: MTKView {
+    private let grid: [SIMD4<Float>] = {
+        var lines = [SIMD4<Float>]()
+        for i in 0...5 {
+            let f = Float(i)/5
+            lines += [SIMD4(f,0,0,-1),SIMD4(f,1,0,-1),SIMD4(0,f,0,-1),SIMD4(1,f,0,-1)]
+        }
+        lines += [SIMD4(0,0,0,-1),SIMD4(0,0,1,-1)]
+        return lines
+    }()
+    var samples = [SIMD3<Float>]()
+    var buffer:MTLBuffer?
+    var count = 0
+    var points = [SIMD4<Float>]()
+    var camera = SIMD4<Float>(0.7,0.54,1.4,1)
+    var wire = false
+    var visible = true
+    override func draw(_ dirtyRect:NSRect) {
+        guard let gpu = SurfaceGPU.shared, let drawable = currentDrawable, let pass = currentRenderPassDescriptor,
+              let command = gpu.queue.makeCommandBuffer(), let encoder = command.makeRenderCommandEncoder(descriptor:pass) else { return }
+        encoder.setRenderPipelineState(gpu.pipeline)
+        encoder.setDepthStencilState(gpu.depth)
+        camera.w = Float(drawableSize.height/max(1,drawableSize.width))
+        var c = camera
+        encoder.setVertexBytes(&c,length:16,index:1)
+        encoder.setVertexBytes(grid,length:grid.count*16,index:0)
+        encoder.drawPrimitives(type:.line,vertexStart:0,vertexCount:grid.count)
+        if visible, let buffer, count > 0 {
+            encoder.setTriangleFillMode(wire ? .lines : .fill)
+            encoder.setVertexBuffer(buffer,offset:0,index:0)
+            encoder.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:count)
+        }
+        if !points.isEmpty, let p = device?.makeBuffer(bytes:points,length:points.count*16) {
+            encoder.setDepthStencilState(nil)
+            encoder.setVertexBuffer(p,offset:0,index:0)
+            encoder.drawPrimitives(type:.point,vertexStart:0,vertexCount:points.count)
+        }
+        encoder.endEncoding()
+        command.present(drawable)
+        command.commit()
+    }
+}
+
+private struct MetalPlot:NSViewRepresentable {
+    let samples:[SIMD3<Float>]
+    let selected:Int?
+    let camera:SIMD4<Float>
+    let mode:Int
+    func makeNSView(context:Context) -> SurfaceCanvas {
+        let view = SurfaceCanvas(frame:.zero,device:SurfaceGPU.shared?.device)
+        view.depthStencilPixelFormat = .depth32Float
+        view.clearColor = MTLClearColorMake(0.014,0.032,0.048,1)
+        view.isPaused = true
+        view.enableSetNeedsDisplay = true
+        return view
+    }
+    func updateNSView(_ view:SurfaceCanvas,context:Context) {
+        if view.samples != samples {
+            view.samples = samples
+            let mesh = SurfaceFit.mesh(samples)
+            view.count = mesh.count
+            view.buffer = mesh.isEmpty ? nil : view.device?.makeBuffer(bytes:mesh,length:mesh.count*16)
+        }
+        view.points = samples.enumerated().map { SIMD4($0.element,$0.offset == selected ? 2 : 1) }
+        view.camera = camera
+        view.wire = mode == 1
+        view.visible = mode != 2
+        view.needsDisplay = true
+    }
+}
+
+struct SurfacePanel:View {
+    let samples:[SIMD3<Float>]
+    let selected:Int?
+    @State private var yaw = 0.68
+    @State private var tilt = 0.52
+    @State private var zoom = 1.30
+    @State private var mode = 0
+    @GestureState private var translation = CGSize.zero
+    var body:some View {
+        VStack {
+            HStack {
+                Picker("Metal",selection:$mode) {
+                    Text("Surface").tag(0)
+                    Text("Wireframe").tag(1)
+                    Text("Points").tag(2)
+                }.pickerStyle(.segmented)
+                Button("Reset") { yaw = 0.68; tilt = 0.52; zoom = 1.30; mode = 0 }
+            }
+            MetalPlot(samples:SurfaceFit.normalize(samples),selected:selected,
+                      camera:SIMD4(Float(yaw+translation.width/125),Float(tilt+translation.height/125),Float(zoom),1),mode:mode)
+                .frame(height:280)
+                .overlay {
+                    Canvas { context,size in
+                        let azimuth = yaw + translation.width/125
+                        let elevation = tilt + translation.height/125
+                        let radius = size.height*zoom/2
+                        for (label,x,y,z) in [("X",0.55,-0.5,-0.5),("Y",-0.5,0.55,-0.5),("Z",-0.5,-0.5,0.56)] {
+                            let a = x*cos(azimuth)-y*sin(azimuth)
+                            let b = x*sin(azimuth)+y*cos(azimuth)
+                            let h = b*sin(elevation)+z*0.72*cos(elevation)
+                            let p = CGPoint(x:size.width/2+a*radius,y:size.height/2-h*radius)
+                            context.draw(Text(label).font(.caption.bold()).foregroundColor(.cyan),at:p)
+                        }
+                    }.allowsHitTesting(false)
+                }
+                .overlay {
+                    Color.clear.contentShape(Rectangle()).gesture(DragGesture().updating($translation) { value,state,_ in
+                        state = value.translation
+                    }.onEnded { g in yaw += g.translation.width/125; tilt += g.translation.height/125 })
+                }
+            HStack {
+                Label("Zoom",systemImage:"magnifyingglass")
+                Slider(value:$zoom,in:0.6...3)
+                Text("Drag to rotate")
+            }.font(.caption)
+            Text(mode == 2 || samples.count < 3 ? "Points only" : "Interpolated estimate • White points are input samples • Axes scaled independently")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
