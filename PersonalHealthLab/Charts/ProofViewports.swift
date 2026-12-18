@@ -21,6 +21,7 @@ struct HRVRestingHeartRateViewport: View, Viewport {
 }
 
 private struct LinkedTrends: View {
+    @AppStorage("plotTheme") private var theme = PlotTheme.ocean
     let pair: AlignedNightPair
     @State private var selection: Date?
     @State private var dots = true
@@ -33,7 +34,7 @@ private struct LinkedTrends: View {
                 Button("Latest") { selection = nil }.disabled(selection == nil)
             }
             .font(.caption)
-            seriesChart(pair.hrv, tint: .mint)
+            seriesChart(pair.hrv, tint: theme.ink)
             seriesChart(pair.restingHeartRate, tint: .orange)
             Text("Drag either plot to inspect the nearest sample in each series.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -54,6 +55,7 @@ private struct LinkedTrends: View {
             if let sample {
                 Text(sample.date.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                ChartGuide("Read time from left to right. Drag to compare the closest samples on the two traces.")
                 Chart {
                     LinePlot(series.points, x: .value("Time", \.date), y: .value(series.displayName, \.value))
                         .foregroundStyle(tint)
@@ -102,6 +104,7 @@ private struct LinkedTrends: View {
 }
 
 struct SleepRecoveryScatterViewport: View, Viewport {
+    @AppStorage("plotTheme") private var theme = PlotTheme.ocean
     static let viewportID = "synthetic.sleep-recovery-scatter"
     static let viewportTier = ViewportTier.tier2
 
@@ -126,6 +129,7 @@ struct SleepRecoveryScatterViewport: View, Viewport {
             Text("X \(scatter.xLabel) (\(scatter.xUnit)) · Y \(scatter.yLabel) (\(scatter.yUnit)) · Z \(scatter.zLabel) (\(scatter.zUnit))")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
+            ChartGuide("Each point represents a night. Rotate to compare the three labeled measurements from different angles.")
             Chart3D(scatter.points) { point in
                 PointMark(
                     x: .value(scatter.xLabel, point.x),
@@ -134,7 +138,7 @@ struct SleepRecoveryScatterViewport: View, Viewport {
                 )
                 .symbol(.sphere)
                 .symbolSize(size)
-                .foregroundStyle(Color(red: 0.45, green: 0.78, blue: 0.95))
+                .foregroundStyle(theme.ink)
             }
             .frame(height: 330)
             HStack {

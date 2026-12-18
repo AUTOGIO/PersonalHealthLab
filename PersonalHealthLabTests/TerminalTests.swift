@@ -198,3 +198,18 @@ extension TerminalTests {
         #expect(image?.height == 720)
     }
 }
+
+import AppKit
+import Metal
+
+extension TerminalTests {
+    @Test func chartPresentationResources() {
+        #expect(NSImage(named: "DashboardLogo") != nil)
+        #expect(Set(PlotTheme.allCases.map(\.rgb)).count == 5)
+        #expect(ChartGuide.metric("HRV").contains("ms"))
+        #expect(ChartGuide.metric("Respiration").contains("breaths/min"))
+        if MTLCreateSystemDefaultDevice() != nil {
+            #expect(SurfaceGPU.shared != nil)
+        }
+    }
+}

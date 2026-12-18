@@ -37,3 +37,7 @@ personal_health_data/
 # Cursor workspace rules are tracked; the rest of the local .cursor folder is not.
 .cursor/*
 !.cursor/rules/
+
+# Local practice builds and historical output copies
+/Practice/**/*.app/
+/Documentation/Archive/CODEX_output/

@@ -84,11 +84,13 @@ struct BiomarkerDashboard: View {
 }
 
 private struct BiomarkerCard:View {
+    @AppStorage("plotTheme") private var theme = PlotTheme.ocean
+
     let series:BiomarkerSeries
     let start:Date?
     let bars:Bool
     @State private var cursor:Date?
-    private var tint:Color { series.fake ? .orange : .mint }
+    private var tint:Color { series.fake ? .orange : theme.ink }
     var body:some View {
         let samples = series.points.filter { series.fake || $0.date >= (start ?? .distantPast) }
         let focus = cursor.flatMap { t in samples.min { abs($0.date.timeIntervalSince(t)) < abs($1.date.timeIntervalSince(t)) } } ?? samples.last
@@ -102,6 +104,7 @@ private struct BiomarkerCard:View {
                     if series.fake { Text("Example only") }
                     else { Text(focus.date.formatted(date:.abbreviated,time:.omitted)) }
                 }
+                ChartGuide(series.fake ? "Example index only. Dates and values are simulated." : series.title + " by collection date in " + series.id.unit + ". Each mark is a saved result. Lines connect visits.")
                 Chart {
                     ForEach(samples) { p in
                         if bars {

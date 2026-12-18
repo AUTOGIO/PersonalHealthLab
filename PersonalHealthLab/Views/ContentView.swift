@@ -9,6 +9,8 @@ struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
 
     @AppStorage("dashboardTextPercent") private var textPercent = 100
+    @AppStorage("plotTheme") private var theme = PlotTheme.ocean
+    @AppStorage("showChartGuide") private var showGuide = true
     @State private var testing = false
     private var hostedUnitTests:Bool {
         ProcessInfo.processInfo.environment["PHL_WORKSPACE"] == nil && Bundle.allBundles.contains(where: { $0.bundleURL.lastPathComponent == "PersonalHealthLabTests.xctest" })
@@ -27,6 +29,14 @@ struct ContentView: View {
             .navigationTitle("Workspaces")
         } detail: {
             ScaledWorkspace(percent:textPercent) { if !hostedUnitTests { detail } }
+                .tint(theme.ink)
+                .overlay {
+                    GeometryReader { geo in
+                        Image("DashboardLogo").resizable().scaledToFit()
+                            .frame(width:geo.size.width,height:geo.size.height)
+                            .opacity(0.065)
+                    }.allowsHitTesting(false).accessibilityHidden(true)
+                }
                 .navigationTitle(appState.workspace.title)
                 .background(Color.black)
                 .preferredColorScheme(.dark)
@@ -39,6 +49,14 @@ struct ContentView: View {
         .sheet(isPresented:$testing) { ImportSandbox(percent:textPercent) }
         .toolbar {
             ToolbarItemGroup(placement:.automatic) {
+                Toggle(isOn:$showGuide) { Label("Chart explanations",systemImage:"info.circle") }
+                    .toggleStyle(.button).help("Show or hide chart explanations")
+                Menu {
+                    Picker("Chart colors",selection:$theme) {
+                        ForEach(PlotTheme.allCases,id:\.self) { item in Text(item.rawValue).tag(item) }
+                    }
+                } label: { Label("Chart colors",systemImage:"paintpalette").foregroundStyle(theme.ink) }
+                .help("Chart colors • " + theme.rawValue)
                 Button { textPercent = max(80,textPercent-10) } label: { Image(systemName:"minus") }
                     .accessibilityLabel("Decrease text size").help("Decrease text size").disabled(textPercent <= 80)
                     .keyboardShortcut("-",modifiers:.command)

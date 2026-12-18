@@ -31,7 +31,11 @@ struct HealthTerminal: View {
     @State private var selectedPair = ["HRV","Sleep"]
     @State private var bars = false
     @State private var axes = ["Sleep","HRV","Resting HR"]
-    private let palette: [Color] = [.mint,.orange,.cyan,.purple,.pink,.indigo]
+    @AppStorage("plotTheme") private var theme = PlotTheme.ocean
+    private var palette: [Color] {
+        theme == .ocean ? [.mint,.orange,.cyan,.purple,.pink,.indigo] :
+            [theme.ink,.cyan,.pink,.yellow,.mint,.purple]
+    }
     private let matrix = ["HRV","Sleep","Pulse","SpO₂","REM","Exercise"]
     private var names: [String] {
         switch page {
@@ -233,10 +237,11 @@ struct HealthTerminal: View {
             Text(fake ? "FAKE • CPAP test data" : "HRV SDNN & Resting Heart Rate")
                 .font(.headline).foregroundStyle(fake ? Color.orange : .white)
             HStack {
-                Text(first + "  " + (a[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[first] ?? "")).foregroundStyle(.mint)
+                Text(first + "  " + (a[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[first] ?? "")).foregroundStyle(theme.ink)
                 Spacer()
                 Text(second + "  " + (b[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[second] ?? "")).foregroundStyle(.orange)
             }.font(.caption.monospacedDigit())
+            ChartGuide("Compare changes by date. Read each series in its own unit. Equal heights can represent different quantities.")
             Chart {
                 ForEach(dates,id:\.self) { d in
                     if let v = b[d] {
@@ -247,8 +252,8 @@ struct HealthTerminal: View {
                         }
                     }
                     if let v = a[d] {
-                        LineMark(x:.value("Day",d),y:.value(first,v),series:.value("Series","a\(one[d] ?? 0)")).foregroundStyle(.mint)
-                        PointMark(x:.value("Day",d),y:.value(first,v)).symbolSize(d == focus ? 66 : 8).foregroundStyle(.mint)
+                        LineMark(x:.value("Day",d),y:.value(first,v),series:.value("Series","a\(one[d] ?? 0)")).foregroundStyle(theme.ink)
+                        PointMark(x:.value("Day",d),y:.value(first,v)).symbolSize(d == focus ? 66 : 8).foregroundStyle(theme.ink)
                     }
                 }
                 if cursor != nil { RuleMark(x:.value("Day",focus)).foregroundStyle(.white.opacity(0.6)) }
@@ -287,9 +292,10 @@ struct HealthTerminal: View {
         return VStack(alignment:.leading,spacing:10) {
             Text((demo ? "FAKE  /  " : "") + pair.joined(separator:" × ")).font(.headline)
             Text("Pearson r  " + (r?.formatted(.number.precision(.fractionLength(3))) ?? "—") + "    n = \(days.count)").font(.title3.monospacedDigit()).foregroundStyle(.cyan)
+            ChartGuide("Each dot pairs two values on one day. r measures linear association from −1 to +1. n counts shared days. Drag to select.")
             Chart(days,id:\.self) { day in
                 PointMark(x:.value(pair[0],a[day]!),y:.value(pair[1],b[day]!))
-                    .foregroundStyle(cursor.map { Calendar.current.isDate($0,inSameDayAs:day) } == true ? Color.orange : .mint)
+                    .foregroundStyle(cursor.map { Calendar.current.isDate($0,inSameDayAs:day) } == true ? Color.orange : theme.ink)
                     .symbolSize(36)
             }.chartXAxisLabel(pair[0]).chartYAxisLabel(pair[1]).frame(height:308)
                 .chartOverlay { proxy in
@@ -320,6 +326,7 @@ struct HealthTerminal: View {
         }
         return VStack(alignment:.leading) {
             Text("Correlation terrain  /  Z = Pearson r").font(.headline)
+            ChartGuide("Both horizontal axes index metrics. Height is their correlation. Only the matrix cells have measured pairings.")
             Text("X, Y  •  " + matrix.joined(separator:" · ")).font(.caption)
             if SurfaceGPU.shared != nil && !points.isEmpty { SurfacePanel(samples:points,selected:nil) }
             else { Text("Use the matrix below for exact values.") }
@@ -336,7 +343,7 @@ struct HealthTerminal: View {
                     ForEach(names.indices,id:\.self) { i in
                         Text(names[i] + " · " + (HealthSnapshot.units[names[i]] ?? ""))
                     }
-                }.foregroundStyle(.mint)
+                }.foregroundStyle(theme.ink)
                 ForEach(days,id:\.self) { day in
                     GridRow {
                         Text(Self.formatter.string(from: day))
@@ -463,7 +470,8 @@ struct HealthTerminal: View {
         }
         return result
     }
-    private func trend(_ name:String,_ tint:Color) -> some View {
+    private func trend(_ name:String,_ original:Color) -> some View {
+        let tint = theme == .ocean ? original : theme.ink
         let actual = values(name)
         let preview = actual.isEmpty && HealthSnapshot.previews[name] != nil
         let map = preview ? exampleMap(HealthSnapshot.previews[name] ?? []) : actual
@@ -477,6 +485,7 @@ struct HealthTerminal: View {
                 Text((map[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[name] ?? ""))
             }.font(.headline.monospacedDigit())
             Text(preview ? "FAKE • No recorded samples in range" : "\(focus.formatted(date:.abbreviated,time:.omitted))  /  \(days.count) days").font(.caption).foregroundStyle(preview ? Color.orange : .secondary)
+            ChartGuide(ChartGuide.metric(name))
             Chart {
                 ForEach(days,id:\.self) { d in
                     if let v = map[d] {
@@ -506,6 +515,7 @@ struct HealthTerminal: View {
                     Text(["X","Y","Z"][i] + " " + keys[i] + " " + (v.min() ?? 0).formatted(.number.precision(.fractionLength(1))) + "–" + (v.max() ?? 0).formatted(.number.precision(.fractionLength(1))))
                 }
             }.font(.caption).foregroundStyle(.secondary)
+            ChartGuide("Each point is one shared day. Height shows " + keys[2] + " (" + (HealthSnapshot.units[keys[2]] ?? "") + "). Switch to Points to see only observations.")
             if days.isEmpty { ContentUnavailableView("No shared dates",systemImage:"cube") }
             else if SurfaceGPU.shared != nil {
                 SurfacePanel(samples:days.map { SIMD3(Float(x[$0]!),Float(y[$0]!),Float(z[$0]!)) },
@@ -514,7 +524,7 @@ struct HealthTerminal: View {
                 Chart3D(days,id:\.self) { d in
                     PointMark(x:.value(keys[0],x[d]!),y:.value(keys[1],y[d]!),z:.value(keys[2],z[d]!))
                         .symbol(.sphere).symbolSize(size)
-                        .foregroundStyle(cursor.map { Calendar.current.isDate($0,inSameDayAs:d) } == true ? Color.orange : .mint)
+                        .foregroundStyle(cursor.map { Calendar.current.isDate($0,inSameDayAs:d) } == true ? Color.orange : theme.ink)
                 }.frame(height:310)
             }
             if SurfaceGPU.shared == nil { HStack { Text("Drag to rotate"); Slider(value:$size,in:0.02...0.12).accessibilityLabel("Point size") } }
@@ -547,13 +557,22 @@ struct HealthTerminal: View {
 
 private extension View {
     func panel() -> some View {
-        padding(14).frame(maxWidth:.infinity,alignment:.leading)
-            .background(Color(red:0.04,green:0.075,blue:0.095),in:RoundedRectangle(cornerRadius:12))
-            .overlay(RoundedRectangle(cornerRadius:12).stroke(.mint.opacity(0.2)))
+        modifier(PlotCard())
+    }
+}
+
+private struct PlotCard: ViewModifier {
+    @AppStorage("plotTheme") private var theme = PlotTheme.ocean
+    func body(content:Content) -> some View {
+        content.padding(14).frame(maxWidth:.infinity,alignment:.leading)
+            .background(theme == .piano ? Color.black : Color(red:0.04,green:0.075,blue:0.095),in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(theme.ink.opacity(0.24)))
     }
 }
 
 private struct ECGPanel: View {
+    @AppStorage("plotTheme") private var theme = PlotTheme.ocean
+
     let snapshot: HealthSnapshot
     @State private var index = 0
     @State private var offset = 0.0
@@ -576,7 +595,7 @@ private struct ECGPanel: View {
                 Text("512 Hz  •  µV  /  Drag to inspect voltage")
                 let trace = (first..<last).map { Sample(seconds:Double($0)/512,voltage:samples[$0]) }
                 Chart {
-                    LinePlot(trace,x:.value("Seconds",\.seconds),y:.value("µV",\.voltage)).foregroundStyle(.mint)
+                    LinePlot(trace,x:.value("Seconds",\.seconds),y:.value("µV",\.voltage)).foregroundStyle(theme.ink)
                     if let time {
                         RuleMark(x:.value("Seconds",time)).foregroundStyle(.orange)
                     }
@@ -586,6 +605,7 @@ private struct ECGPanel: View {
                 }
                 Slider(value:$offset,in:0...Double(max(1,limit))) { Text("Position") }
                 Slider(value:$seconds,in:1...6,step:1) { Text("Window • \(Int(seconds)) s") }
+                ChartGuide("The trace measures voltage over time. The surface stacks one-second strips to compare waveform shapes. Strips start at the window offset, independent of heartbeat timing.")
                 Text("3D ECG • X seconds within strip  /  Y strip index  /  Z µV • Every eighth sample")
                 if SurfaceGPU.shared != nil {
                     let sequence = Array(stride(from:first,to:last,by:8))

@@ -67,12 +67,13 @@ nonisolated enum SurfaceFit {
             out.radius = s.w > 1.5 ? 14 : 6;
             return out;
         }
-        fragment float4 shade(V in [[stage_in]]) {
+        fragment float4 shade(V in [[stage_in]], constant float4 &accent [[buffer(0)]]) {
             float t = in.uv.z;
             float3 cold = float3(0.045,0.20,0.52);
             float3 mid = float3(0.01,0.83,0.80);
             float3 hot = float3(1,0.63,0.16);
             float3 color = mix(mix(cold,mid,smoothstep(0.0,0.6,t)),hot,smoothstep(0.56,1.0,t));
+            if(accent.w > 0.5) color = mix(accent.xyz * (0.18 + 0.82*t),float3(1),0.45*t*t*t);
             if(in.uv.w < -0.1) return float4(0.12,0.22,0.26,1);
             if(in.uv.w > 0.5) return float4(in.uv.w > 1.5 ? float3(1,0.5,0.02) : float3(0.92,1,1),1);
             float2 uv = in.uv.xy * 24;
@@ -112,10 +113,13 @@ final class SurfaceCanvas: MTKView {
     var camera = SIMD4<Float>(0.7,0.54,1.4,1)
     var wire = false
     var visible = true
+    var accent = SIMD4<Float>.zero
     override func draw(_ dirtyRect:NSRect) {
         guard let gpu = SurfaceGPU.shared, let drawable = currentDrawable, let pass = currentRenderPassDescriptor,
               let command = gpu.queue.makeCommandBuffer(), let encoder = command.makeRenderCommandEncoder(descriptor:pass) else { return }
         encoder.setRenderPipelineState(gpu.pipeline)
+        var shade = accent
+        encoder.setFragmentBytes(&shade,length:16,index:0)
         encoder.setDepthStencilState(gpu.depth)
         camera.w = Float(drawableSize.height/max(1,drawableSize.width))
         var c = camera
@@ -142,6 +146,7 @@ private struct MetalPlot:NSViewRepresentable {
     let samples:[SIMD3<Float>]
     let selected:Int?
     let camera:SIMD4<Float>
+    let theme:PlotTheme
     let mode:Int
     func makeNSView(context:Context) -> SurfaceCanvas {
         let view = SurfaceCanvas(frame:.zero,device:SurfaceGPU.shared?.device)
@@ -159,6 +164,8 @@ private struct MetalPlot:NSViewRepresentable {
             view.buffer = mesh.isEmpty ? nil : view.device?.makeBuffer(bytes:mesh,length:mesh.count*16)
         }
         view.points = samples.enumerated().map { SIMD4($0.element,$0.offset == selected ? 2 : 1) }
+        view.accent = SIMD4(theme.rgb,theme == .ocean ? 0 : 1)
+        view.clearColor = theme == .piano ? MTLClearColorMake(0,0,0,1) : MTLClearColorMake(0.014,0.032,0.048,1)
         view.camera = camera
         view.wire = mode == 1
         view.visible = mode != 2
@@ -167,6 +174,8 @@ private struct MetalPlot:NSViewRepresentable {
 }
 
 struct SurfacePanel:View {
+    @AppStorage("plotTheme") private var theme = PlotTheme.ocean
+
     let samples:[SIMD3<Float>]
     let selected:Int?
     @State private var yaw = 0.68
@@ -184,8 +193,9 @@ struct SurfacePanel:View {
                 }.pickerStyle(.segmented)
                 Button("Reset") { yaw = 0.68; tilt = 0.52; zoom = 1.30; mode = 0 }
             }
+            ChartGuide("White points are inputs. The mesh estimates values between them and beyond the sampled area. Brighter peaks show higher Z. Drag to rotate.")
             MetalPlot(samples:SurfaceFit.normalize(samples),selected:selected,
-                      camera:SIMD4(Float(yaw+translation.width/125),Float(tilt+translation.height/125),Float(zoom),1),mode:mode)
+                      camera:SIMD4(Float(yaw+translation.width/125),Float(tilt+translation.height/125),Float(zoom),1),theme:theme,mode:mode)
                 .frame(height:280)
                 .overlay {
                     Canvas { context,size in

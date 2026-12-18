@@ -20,6 +20,8 @@ struct LabOrder: Decodable {
 }
 
 struct BloodTestsView:View {
+    @AppStorage("plotTheme") private var theme = PlotTheme.ocean
+
     @Query(sort: \LabResult.collectedAt,order:.reverse) private var results:[LabResult]
     @Environment(\.modelContext) private var context
     @State private var pickingReport = false
@@ -160,9 +162,10 @@ struct BloodTestsView:View {
             Picker("Trend",selection:Binding(get:{ active },set:{ series = $0; cursor = nil })) {
                 ForEach(groups,id:\.self) { Text($0).tag($0) }
             }
+            ChartGuide("Collection date runs left to right. Height is the saved value for the selected component and unit.")
             Chart(points) { r in
                 if let v = r.value {
-                    LineMark(x:.value("Date",r.collectedAt),y:.value("Value",v)).foregroundStyle(.teal)
+                    LineMark(x:.value("Date",r.collectedAt),y:.value("Value",v)).foregroundStyle(theme.ink)
                     PointMark(x:.value("Date",r.collectedAt),y:.value("Value",v)).foregroundStyle(.mint)
                 }
                 if let cursor, r === points.first { RuleMark(x:.value("Cursor",cursor)).foregroundStyle(.orange) }

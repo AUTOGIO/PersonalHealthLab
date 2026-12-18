@@ -13,7 +13,7 @@ Updated 2026-12-18.
 ## Open items
 
 - Day boundaries use the Mac's current time zone. The store keeps instants, not the export's offset.
-- `Documentation/USER_GUIDE.html` still describes the retired folder snapshot. `USER_GUIDE.md` is current.
+- `Documentation/Archive/USER_GUIDE.html` still describes the retired folder snapshot. `Documentation/USER_GUIDE.md` is current.
 - `Scripts/dashboard_data.py` is unused and awaits the owner's decision to delete it.
 - The UI test `DashboardNavigationTests` needs imported data in the store and was not run here.
 
