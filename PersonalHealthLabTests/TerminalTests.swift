@@ -213,3 +213,22 @@ extension TerminalTests {
         }
     }
 }
+
+extension TerminalTests {
+    @Test func metricSourcesRespectDayAndRecorder() throws {
+        let d = Date(timeIntervalSince1970: 0)
+        func sample(_ source: String, _ device: String, _ day: Int) -> StoreSnapshot.Sample {
+            let t = d.addingTimeInterval(Double(day)*86400)
+            return .init(metricID:"oxygenSaturation", value:98, start:t, end:t, category:nil, source:source, device:device)
+        }
+        let watch = sample("Watch app", "<HKDevice name:Watch, manufacturer:Apple Inc., identifier:secret>", 0)
+        let result = try #require(StoreSnapshot.build(samples:[watch,watch,sample("Sensor","",0),sample("Later","",1)], timeZone:TimeZone(secondsFromGMT:0)!))
+        let label = result.provenance("SpO₂",days:["1970-01-01"])
+        #expect(label.contains("Apple Watch"))
+        #expect(label.contains("Sensor"))
+        #expect(!label.contains("Later"))
+        #expect(!label.contains("secret"))
+        #expect(result.origins?["SpO₂"]?["1970-01-01"]?.count == 2)
+        #expect(MetricOrigin.label("", "") == "Unknown recorder")
+    }
+}

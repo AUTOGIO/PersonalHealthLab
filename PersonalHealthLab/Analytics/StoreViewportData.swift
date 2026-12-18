@@ -22,8 +22,8 @@ nonisolated struct StoreViewportData: ViewportDataProviding, Sendable {
         let domain = Self.domain(for: allDates)
 
         return AlignedNightPair(
-            hrv: TimeSeries(metricID: hrvID, displayName: "HRV SDNN", unit: "ms", points: hrvPoints),
-            restingHeartRate: TimeSeries(metricID: restingID, displayName: "Resting heart rate", unit: "count/min", points: restingPoints),
+            hrv: TimeSeries(metricID: hrvID, displayName: "HRV SDNN", unit: "ms", points: hrvPoints, sourceInfo: "Apple Health XML • " + Set(hrvObs.map { MetricOrigin.label($0.sourceName,$0.deviceName) }).sorted().joined(separator:", ")),
+            restingHeartRate: TimeSeries(metricID: restingID, displayName: "Resting heart rate", unit: "count/min", points: restingPoints, sourceInfo: "Apple Health XML • " + Set(restingObs.map { MetricOrigin.label($0.sourceName,$0.deviceName) }).sorted().joined(separator:", ")),
             xDomain: domain
         )
     }
@@ -52,11 +52,11 @@ nonisolated struct StoreViewportData: ViewportDataProviding, Sendable {
     // MARK: - Private
 
     private func fetchSorted(metricID: String, timeframe: Timeframe, context: ModelContext) -> [HealthObservation] {
-        var descriptor = FetchDescriptor<HealthObservation>(
+        let descriptor = FetchDescriptor<HealthObservation>(
             predicate: #Predicate<HealthObservation> { $0.metricID == metricID },
             sortBy: [SortDescriptor(\HealthObservation.start)]
         )
-        guard var all = try? context.fetch(descriptor) else { return [] }
+        guard let all = try? context.fetch(descriptor) else { return [] }
         guard let dayCount = timeframe.dayCount, let last = all.last else { return all }
         let cutoff = last.start.addingTimeInterval(-Double(dayCount) * 86_400)
         return all.filter { $0.start >= cutoff }

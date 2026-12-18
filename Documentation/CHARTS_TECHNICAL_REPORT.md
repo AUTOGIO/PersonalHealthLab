@@ -105,3 +105,11 @@ Run the unit suite from the project root on an Apple Silicon Mac with Xcode.
     xcodebuild -project PersonalHealthLab.xcodeproj -scheme PersonalHealthLab -destination 'platform=macOS,arch=arm64' -only-testing:PersonalHealthLabTests test
 
 TerminalTests.chartPresentationResources checks logo lookup, five distinct palette vectors, selected unit descriptions and pipeline availability when a Metal device exists. Automated checks do not evaluate perceptual contrast, layout at every font size or drag behavior. The interaction checks above are a manual acceptance procedure.
+
+## 5. Metric provenance
+
+StoreSnapshot builds an in-memory index from metric and local day to a set of source labels. Contributing records use the same finite-value filter and sleep interval buckets as the plotted series. Device labels use the name field of Apple Health device descriptions. The recording app may differ from the sensor. Display labels are deduplicated, so two devices with identical labels can appear as one. No database migration is required.
+
+Trend headers aggregate distinct recorders across the visible period. The inspector and table resolve one day. A baseline uses the preceding 28 days. Pair and triple tooltips intersect the input dates before resolving the contributing recorders for each input. The terrain header summarizes the available series. Use individual matrix cells for exact pair coverage.
+
+For a new derived chart, supply the input metric names and the dates used by the calculation to HealthTerminal.inputs. Add the definition, declared sources and formula to the metric registry. For a new numeric input register its series name, unit and aggregation rule. Test with multiple sources and one recording outside the selected period.

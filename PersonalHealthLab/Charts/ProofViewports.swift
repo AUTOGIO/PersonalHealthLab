@@ -45,7 +45,7 @@ private struct LinkedTrends: View {
         let sample = selection.flatMap { series.nearest(to: $0) } ?? series.points.last
         return VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text(series.displayName).font(.headline)
+                Text(series.displayName).font(.headline).help(series.sourceInfo)
                 Spacer()
                 if let sample {
                     Text(sample.value.formatted(.number.precision(.fractionLength(1))) + " " + series.unit)

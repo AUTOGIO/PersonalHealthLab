@@ -96,7 +96,7 @@ private struct BiomarkerCard:View {
         let focus = cursor.flatMap { t in samples.min { abs($0.date.timeIntervalSince(t)) < abs($1.date.timeIntervalSince(t)) } } ?? samples.last
         VStack(alignment:.leading,spacing:9) {
             Text(series.fake ? "FAKE • SIMULATED • NO SAVED RESULT" : "SAVED • BLOOD TESTS").font(.caption.bold()).foregroundStyle(tint)
-            Text(series.title).font(.headline)
+            Text(series.title).font(.headline).help(series.fake ? MetricOrigin.simulated : MetricOrigin.lab)
             if let focus {
                 HStack {
                     Text(focus.value.formatted(.number.precision(.fractionLength(0...8))) + " " + series.id.unit).font(.title3.bold().monospacedDigit())

@@ -137,3 +137,11 @@ A request tells a lab what to measure. A report tells you what it measured. The 
 **Adding a metric safely.** Identify the exact HealthKit identifier and units. Choose an aggregation appropriate to the measurement. Add normalization, deduplication and missing-data tests with synthetic fixtures. Update the relevant import paths, registry, display unit and chart. Reimport the original XML. Do not substitute a generated number for a recorded observation.
 
 **Privacy.** Export archives, ECG files, screenshots and the local store can contain sensitive information. Keep them out of source control. The graphs are descriptive tools for exploring data, not a diagnosis.
+
+## Where did a measurement come from?
+
+Hold the pointer over a metric title or trend. The tooltip lists the source apps and devices recorded in Apple Health for that range. For example, SpO₂ can list Apple Watch if the export identifies it. Click the title, then drag across the graph to check the selected day in the inspector. A table cell also shows the source for its day.
+
+Hover over Pearson r, a matrix cell or the 3D matched-days heading to see the inputs for shared dates. The Metric Library describes possible sources and the registered formula. A catalog entry alone cannot establish which device recorded a particular value.
+
+FAKE previews have no physical recorder. Saved blood tests identify the local record. The current lab schema does not distinguish manual typing from OCR. The ECG source is the Lead I CSV.

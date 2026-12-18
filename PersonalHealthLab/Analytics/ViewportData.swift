@@ -35,6 +35,7 @@ nonisolated struct TimeSeries: Equatable, Sendable {
     var displayName: String
     var unit: String
     var points: [TimeSeriesPoint]
+    var sourceInfo = MetricOrigin.simulated
 
     func nearest(to date: Date) -> TimeSeriesPoint? {
         points.min { lhs, rhs in

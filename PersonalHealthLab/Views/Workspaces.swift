@@ -112,6 +112,7 @@ struct MetricLibraryView: View {
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
+                .help("Catalog sources: " + metric.sources.joined(separator:", ") + (metric.formula.map { "\nCalculation: " + $0 } ?? ""))
                 .tag(metric.id)
                 .listRowBackground(Color.black)
             }

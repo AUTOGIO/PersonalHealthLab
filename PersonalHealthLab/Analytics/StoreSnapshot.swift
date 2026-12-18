@@ -31,6 +31,8 @@ nonisolated enum StoreSnapshot {
         var start: Date
         var end: Date
         var category: String?
+        var source = ""
+        var device = ""
     }
 
     /// Reads every supported observation and builds the daily view model.
@@ -42,7 +44,7 @@ nonisolated enum StoreSnapshot {
         for metricID in Array(seriesNames.keys) + ["sleepAnalysis"] {
             let descriptor = FetchDescriptor<HealthObservation>(predicate: #Predicate { $0.metricID == metricID })
             for o in try context.fetch(descriptor) {
-                samples.append(Sample(metricID: o.metricID, value: o.value, start: o.start, end: o.end, category: o.categoryValue))
+                samples.append(Sample(metricID: o.metricID, value: o.value, start: o.start, end: o.end, category: o.categoryValue, source: o.sourceName, device: o.deviceName))
             }
         }
         return build(samples: samples, timeZone: timeZone, ecgs: ecgs)
@@ -67,6 +69,13 @@ nonisolated enum StoreSnapshot {
         var sleep: [String: [String: [DateInterval]]] = [:]
         var stages: [String: [String: Double]] = [:]
 
+        var origins: [String:[String:Set<String>]] = [:]
+        var labelCache: [String:[String:String]] = [:]
+        func record(_ sample: Sample, _ name: String, _ key: String) {
+            let label = labelCache[sample.source]?[sample.device] ?? MetricOrigin.label(sample.source, sample.device)
+            labelCache[sample.source, default: [:]][sample.device] = label
+            origins[name, default: [:]][key, default: []].insert(label)
+        }
         for s in samples {
             if s.metricID == "sleepAnalysis" {
                 guard let raw = s.category, raw.hasPrefix(asleepPrefix), s.end > s.start else { continue }
@@ -74,6 +83,7 @@ nonisolated enum StoreSnapshot {
                 // A night belongs to the wake day: noon to noon.
                 let key = day.string(from: s.end.addingTimeInterval(43_200))
                 for name in ["Sleep", stage] where !name.isEmpty {
+                    record(s, name, key)
                     sleep[name, default: [:]][key, default: []].append(DateInterval(start: s.start, end: s.end))
                 }
                 var tick = s.start
@@ -83,7 +93,9 @@ nonisolated enum StoreSnapshot {
                     tick = bucket.end
                 }
             } else if let name = seriesNames[s.metricID], s.value.isFinite {
-                values[name, default: [:]][day.string(from: s.start), default: []].append(s.value)
+                let key = day.string(from: s.start)
+                record(s, name, key)
+                values[name, default: [:]][key, default: []].append(s.value)
                 if name == "Pulse" { pulse[hour.string(from: s.start), default: []].append(s.value) }
             }
         }
@@ -102,6 +114,7 @@ nonisolated enum StoreSnapshot {
         return HealthSnapshot(
             series: series,
             ecgs: ecgs,
+            origins: origins,
             hourlyPulse: pulse.mapValues { $0.reduce(0, +) / Double($0.count) },
             sleepStages: stages.compactMapValues { row in row.max { $0.value < $1.value }?.key }
         )
