@@ -141,6 +141,81 @@ The Swift source is `PersonalHealthLab/Metrics/MetricRegistry.swift`. Ids below 
 - Clinical reference range: not set
 - Reference: https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/applesleepingwristtemperature
 
+## bodyMass
+
+- Display name: Body mass
+- Category: body
+- Unit: kg
+- Sources: Apple Health
+- Formula: none
+- Definition: Body mass recorded in Apple Health by a scale, an app, or manual entry.
+- Interpretation: Compare one reading with the same person's other readings. No cutoff is applied in this phase.
+- Limitations: Scales, clothing, and time of day change the recorded number. This app keeps the unit as written.
+- Validation: descriptiveOnly
+- Personal baseline only: yes
+- Clinical reference range: not set
+- Reference (unconfirmed): https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/bodymass
+
+## bloodPressureSystolic
+
+- Display name: Systolic blood pressure
+- Category: heart
+- Unit: mmHg
+- Sources: Apple Health
+- Formula: none
+- Definition: The systolic number of a blood pressure reading recorded in Apple Health.
+- Interpretation: The value is kept as reported. No cutoff is applied in this phase.
+- Limitations: Cuff, posture, and timing change the reading. This app does not classify blood pressure.
+- Validation: descriptiveOnly
+- Personal baseline only: yes
+- Clinical reference range: not set
+- Reference (unconfirmed): https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/bloodpressuresystolic
+
+## bloodPressureDiastolic
+
+- Display name: Diastolic blood pressure
+- Category: heart
+- Unit: mmHg
+- Sources: Apple Health
+- Formula: none
+- Definition: The diastolic number of a blood pressure reading recorded in Apple Health.
+- Interpretation: The value is kept as reported. No cutoff is applied in this phase.
+- Limitations: Cuff, posture, and timing change the reading. This app does not classify blood pressure.
+- Validation: descriptiveOnly
+- Personal baseline only: yes
+- Clinical reference range: not set
+- Reference (unconfirmed): https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/bloodpressurediastolic
+
+## appleExerciseTime
+
+- Display name: Exercise time
+- Category: fitness
+- Unit: min
+- Sources: Apple Health
+- Formula: none
+- Definition: Minutes Apple Health counts as exercise. Daily views add the samples for a day.
+- Interpretation: Compare one day with the same person's other days. No cutoff is applied in this phase.
+- Limitations: The source decides which movement counts as exercise.
+- Validation: descriptiveOnly
+- Personal baseline only: yes
+- Clinical reference range: not set
+- Reference (unconfirmed): https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/appleexercisetime
+
+## runningPower
+
+- Display name: Running power
+- Category: fitness
+- Unit: W
+- Sources: Apple Health
+- Formula: none
+- Definition: Running power estimated by the source during a run, in watts.
+- Interpretation: The value is kept as reported. No cutoff is applied in this phase.
+- Limitations: This is an estimate from the device, not a measured force.
+- Validation: descriptiveOnly
+- Personal baseline only: yes
+- Clinical reference range: not set
+- Reference (unconfirmed): https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/runningpower
+
 ## usage
 
 - Display name: Therapy usage

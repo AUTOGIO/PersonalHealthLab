@@ -155,7 +155,7 @@ struct HealthTerminal: View {
         ScrollView {
             VStack(alignment:.leading,spacing:16) {
                 HStack {
-                    Label(demo ? "FAKE • RANDOM TEST DATA" : "APPLE HEALTH  /  LOCAL SNAPSHOT",systemImage:demo ? "exclamationmark.triangle" : "lock.fill")
+                    Label(demo ? "FAKE • RANDOM TEST DATA" : "APPLE HEALTH  /  LOCAL STORE",systemImage:demo ? "exclamationmark.triangle" : "lock.fill")
                         .foregroundStyle(demo ? Color.orange : .mint)
                         .accessibilityIdentifier("source-" + page.rawValue)
                     Spacer()

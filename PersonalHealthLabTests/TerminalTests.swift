@@ -26,24 +26,59 @@ extension TerminalTests {
         #expect(mesh.allSatisfy { (0...1).contains($0.z) })
         #expect(SurfaceFit.mesh([]).isEmpty)
     }
-    @Test func changedFolderAndDuplicateSamples() throws {
+    @Test func exportFolderFindsExportsAndFingerprintChanges() throws {
         let root = URL.temporaryDirectory.appending(path:UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:root) }
         let folder = root.appending(path:"apple_health_export_test")
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
         let xml = folder.appending(path:"export.xml")
-        let record = #"<Record type="HKQuantityTypeIdentifierHeartRate" startDate="2026-01-01 00:00:00 +0000" endDate="2026-01-01 00:00:00 +0000" value="60"/>"#
+        try "<HealthData></HealthData>".write(to:xml,atomically:true,encoding:.utf8)
+        #expect(try ExportFolder.exports(root).map(\.lastPathComponent) == ["export.xml"])
+        let before = try ExportFolder.fingerprint(xml)
+        try "<HealthData> </HealthData>".write(to:xml,atomically:true,encoding:.utf8)
+        #expect(try ExportFolder.fingerprint(xml) != before)
+    }
+    @Test func storeSnapshotDailyValues() {
+        let utc = TimeZone(identifier:"UTC")!
+        func at(_ day:Int,_ hour:Int,_ minute:Int = 0) -> Date {
+            Date(timeIntervalSince1970: 1_767_225_600 + Double(day*86_400 + hour*3_600 + minute*60)) // 2026-01-01 00:00 UTC
+        }
+        let samples:[StoreSnapshot.Sample] = [
+            .init(metricID:"heartRate",value:60,start:at(0,8),end:at(0,8)),
+            .init(metricID:"heartRate",value:70,start:at(0,8,30),end:at(0,8,30)),
+            .init(metricID:"appleExerciseTime",value:10,start:at(0,9),end:at(0,9)),
+            .init(metricID:"appleExerciseTime",value:15,start:at(0,18),end:at(0,18)),
+            .init(metricID:"oxygenSaturation",value:97,start:at(1,1),end:at(1,1)),
+            .init(metricID:"stepCount",value:1000,start:at(0,9),end:at(0,9)),
+            // Night ending on day 1: 23:00–03:00 core, 02:00–06:00 REM overlaps one hour.
+            .init(metricID:"sleepAnalysis",value:4,start:at(0,23),end:at(1,3),category:"HKCategoryValueSleepAnalysisAsleepCore"),
+            .init(metricID:"sleepAnalysis",value:4,start:at(1,2),end:at(1,6),category:"HKCategoryValueSleepAnalysisAsleepREM"),
+            .init(metricID:"sleepAnalysis",value:1,start:at(1,6),end:at(1,7),category:"HKCategoryValueSleepAnalysisAwake"),
+        ]
+        let snapshot = StoreSnapshot.build(samples:samples,timeZone:utc)
+        #expect(snapshot?.series["Pulse"]?["2026-01-01"] == 65)
+        #expect(snapshot?.series["Exercise"]?["2026-01-01"] == 25)
+        #expect(snapshot?.series["SpO₂"]?["2026-01-02"] == 97)
+        #expect(snapshot?.series["Sleep"]?["2026-01-02"] == 7)
+        #expect(snapshot?.series["Core"]?["2026-01-02"] == 4)
+        #expect(snapshot?.series["REM"]?["2026-01-02"] == 4)
+        #expect(snapshot?.hourlyPulse?["2026-01-01 08"] == 65)
+        #expect(snapshot?.sleepStages?["2026-01-02 04"] == "REM")
+        #expect(StoreSnapshot.build(samples:[],timeZone:utc) == nil)
+    }
+    @Test func storeSnapshotReadsImportedStore() async throws {
+        let container = try HealthLabStore.makeContainer(inMemory:true)
+        let root = URL.temporaryDirectory.appending(path:UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+        let xml = root.appending(path:"export.xml")
+        let record = #"<Record type="HKQuantityTypeIdentifierHeartRate" sourceName="FAKE" unit="count/min" creationDate="2026-01-01 00:00:00 +0000" startDate="2026-01-01 00:00:00 +0000" endDate="2026-01-01 00:00:00 +0000" value="60"/>"#
         try "<HealthData>\(record)\(record)</HealthData>".write(to:xml,atomically:true,encoding:.utf8)
-        let files = try SnapshotReader.files(root)
-        let before = try SnapshotReader.signature(files)
-        let reader = SnapshotReader()
-        let data = try reader.load(files)
-        #expect(data.series["Pulse"]?["2026-01-01"] == 60)
-        #expect(reader.seen.count == 1)
-        try "<HealthData>".write(to:xml,atomically:true,encoding:.utf8)
-        let after = try SnapshotReader.signature(files)
-        #expect(before != after)
-        #expect(throws: (any Error).self) { try SnapshotReader().load(files) }
+        let result = await AppleHealthXMLImporter(modelContainer:container).importFile(url:xml,progressHandler:{ _ in })
+        #expect(result.status == .completed)
+        #expect(result.duplicateCount == 1)
+        let snapshot = try StoreSnapshot.build(container:container,timeZone:TimeZone(identifier:"UTC")!)
+        #expect(snapshot?.series["Pulse"] == ["2026-01-01":60])
     }
 }
 

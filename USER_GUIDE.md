@@ -2,10 +2,10 @@
 A practical user guide for the local macOS app
 
 ## 01 / Your first five minutes
-**Start with one question.** Did the app receive my latest measurements? Open **Overview Terminal**, leave **Local snapshot** on, select **30D**, and look at the **Through** date. Compare it with the date of the latest supported measurement in your export. The folder name alone cannot answer this question.
+**Start with one question.** Did the app receive my latest measurements? Open **Overview Terminal**, leave **Terminal** on, select **30D**, and look at the **Through** date. Compare it with the date of the latest supported measurement in your export. The folder name alone cannot answer this question.
 
 1. Drag across the heart chart. Read the date and both values. HRV is in milliseconds. Resting heart rate is in beats per minute. Compare each line with its own earlier readings.
-2. Try **7D**, then **ALL**. These ranges end at the last recorded day in the snapshot. A short range can hide an older measurement.
+2. Try **7D**, then **ALL**. These ranges end at the last recorded day in the store. A short range can hide an older measurement.
 3. Select a metric in the right-hand **Metric Registry**. The inspector summarizes the selected range. A dash means no observation for the selected day.
 4. Use **−** or **+** in the toolbar to resize the dashboard in 10% steps. Click the percentage to restore **100%**. The range is 80–150%. Settings also has a stepper. At larger sizes, scroll sideways or hide the inspector with the right sidebar button.
 
@@ -17,15 +17,15 @@ Think of a bookshelf, a summary card and a separate lab notebook. The bookshelf 
 | Item | What the app keeps |
 | --- | --- |
 | Original exports | Your files stay in the selected folder. The dashboard reads them without editing them. |
-| Local snapshot | A private on-disk summary, including ECG samples. The app reloads it at launch and rebuilds it from connected exports. |
+| Local store | The SwiftData database. Connected exports and manual imports both land here. ECG samples are reread from the folder at launch. |
 | Data Ingestion | Manual imports and batch history persist in a separate SwiftData database on this Mac. |
 | Preferences | Dashboard magnification and the read-only folder bookmark normally survive relaunch. macOS can require you to reconnect a moved folder. |
 | Temporary session | The in-memory database is discarded on Start over, Done or quit. The selected XML file remains on disk. |
 | Viewing state | Expect the date range, cursor, camera position and selected workspace to reset. Random examples may change after relaunch. |
 
-**Why two views can differ.** The default Overview uses the folder snapshot. Turning **Local snapshot** off shows the older SwiftData overview. That view uses demonstration charts until manual imports contain HRV or resting heart rate. A successful manual import does not update the folder snapshot.
+**One source.** The Terminal and Data Ingestion read the same store. A manual import shows up in the Terminal within a few seconds. Turning **Terminal** off shows the proof charts.
 
-> Persistence is local. Keep a protected backup of the original exports. Disconnecting the folder stops future scans and leaves the last snapshot available. It does not erase the database.
+> Persistence is local. Keep a protected backup of the original exports. Disconnecting the folder stops future scans and leaves imported records in the store. It does not erase the database.
 
 ## 03 / Run a clean experiment
 **Goal: prove that the importer recognizes duplicates without changing your saved records.** Use the supplied FAKE_Watch_6_records.xml. It contains three invented days, each with one HRV reading and one resting heart rate reading.
@@ -70,12 +70,12 @@ Example folder layout
 
 | Current route | Supported examples |
 | --- | --- |
-| Dashboard snapshot | Pulse, HRV, resting HR, oxygen saturation, respiration, sleep stages, breathing disturbances, exercise minutes, running power, VO₂ max, body mass and blood pressure. |
+| Terminal | Pulse, HRV, resting HR, oxygen saturation, respiration, sleep stages, breathing disturbances, exercise minutes, running power, VO₂ max, body mass and blood pressure. |
 | Manual XML import | Heart rate, resting HR, HRV, respiration, oxygen saturation, sleep, VO₂ max, sleeping breathing disturbances and sleeping wrist temperature. |
 | ECG Studio | The supplied Apple Health 512 Hz, µV CSV format, in the electrocardiograms subfolder. |
 | Demo only | CPAP Performance uses generated examples. Lab Biomarkers labels missing tests with FAKE previews. A missing-range trend can also show an individually labeled fake preview. |
 
-> A metric can be stored without being charted. Sleeping wrist temperature is a useful example: the manual importer recognizes it, but the current snapshot does not plot it.
+> A metric can be stored without being charted. Sleeping wrist temperature is a useful example: the manual importer recognizes it, but the Terminal does not plot it.
 
 ## 05 / Read the graphs like an experiment
 **Overview Terminal.** Drag across the heart lines to compare values on a selected day. The CPAP card is a separate generated example. In the hourly map, each column is a date and each row is a local hour. Color shows average pulse. The lower stripe marks the sleep stage with the most recorded time in that hour. Blank space means missing data.
@@ -127,13 +127,13 @@ A request tells a lab what to measure. A report tells you what it measured. The 
 | Symptom | First check |
 | --- | --- |
 | Old Through date | Confirm the new export contains a supported measurement and that export.xml is one folder below the connected parent. A ZIP alone is insufficient. |
-| Refresh failed | Finish copying all files. Check that every matching folder contains a complete XML file and compatible ECG CSVs. Reconnect the folder and refresh. The previous good snapshot is retained on a parse failure. |
+| Refresh failed | Finish copying all files. Check that every matching folder contains a complete XML file and compatible ECG CSVs. Reconnect the folder and refresh. Records already imported stay in the store when an import fails. |
 | A FAKE chart appears | Select ALL and check recorded dates. A fake preview is excluded from real summaries. CPAP remains demo-only. Lab Biomarkers switches to saved results after entry. |
-| Imported but no new point | Check Dup, Unsupported and Invalid. Verify whether you are looking at the folder snapshot or the manual SwiftData view. |
+| Imported but no new point | Check Dup, Unsupported and Invalid. Check the time range: it ends at the last recorded day. |
 | Controls seem crowded | Click the percentage to restore 100%, expand the window or use Settings. Keyboard shortcuts are ⌘−, ⌘= and ⌘0. |
 
-**For developers.** The sandbox snapshot is dashboard-v1.json under Application Support. DashboardRefresh.swift handles folder scans and parsing. HealthTerminal.swift controls chart selection and units. AppleHealthTypeMap.swift and MetricRegistry.swift serve the separate importer and catalog. The manual database uses SwiftData with CloudKit disabled.
+**For developers.** DashboardRefresh.swift scans the folder and calls AppleHealthXMLImporter. Analytics/StoreSnapshot.swift turns the store into daily series. HealthTerminal.swift controls chart selection and units. AppleHealthTypeMap.swift and MetricRegistry.swift list the supported types. The manual database uses SwiftData with CloudKit disabled.
 
-**Adding a metric safely.** Identify the exact HealthKit identifier and units. Choose an aggregation appropriate to the measurement. Add normalization, deduplication and missing-data tests with synthetic fixtures. Update the relevant import paths, registry, display unit and chart. Refresh the snapshot or reimport the original XML as appropriate. Do not substitute a generated number for a recorded observation.
+**Adding a metric safely.** Identify the exact HealthKit identifier and units. Choose an aggregation appropriate to the measurement. Add normalization, deduplication and missing-data tests with synthetic fixtures. Update the relevant import paths, registry, display unit and chart. Reimport the original XML. Do not substitute a generated number for a recorded observation.
 
-**Privacy.** Export archives, ECG files, screenshots and saved snapshots can contain sensitive information. Keep them out of source control. The graphs are descriptive tools for exploring data, not a diagnosis.
+**Privacy.** Export archives, ECG files, screenshots and the local store can contain sensitive information. Keep them out of source control. The graphs are descriptive tools for exploring data, not a diagnosis.

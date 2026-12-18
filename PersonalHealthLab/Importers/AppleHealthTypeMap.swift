@@ -16,6 +16,11 @@ nonisolated enum AppleHealthTypeMap {
         "HKQuantityTypeIdentifierVO2Max": "vo2Max",
         "HKQuantityTypeIdentifierAppleSleepingBreathingDisturbances": "appleSleepingBreathingDisturbances",
         "HKQuantityTypeIdentifierAppleSleepingWristTemperature": "appleSleepingWristTemperature",
+        "HKQuantityTypeIdentifierBodyMass": "bodyMass",
+        "HKQuantityTypeIdentifierBloodPressureSystolic": "bloodPressureSystolic",
+        "HKQuantityTypeIdentifierBloodPressureDiastolic": "bloodPressureDiastolic",
+        "HKQuantityTypeIdentifierAppleExerciseTime": "appleExerciseTime",
+        "HKQuantityTypeIdentifierRunningPower": "runningPower",
     ]
 
     /// Category type identifiers whose `value` attribute is a string, not a number.

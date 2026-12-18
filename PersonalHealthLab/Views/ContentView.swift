@@ -67,7 +67,7 @@ struct ContentView: View {
                     if feed.folder != nil { Button("Disconnect folder") { feed.disconnect() } }
                 }
                 if appState.workspace == .overview {
-                    Toggle("Local snapshot", isOn: $useSnapshot)
+                    Toggle("Terminal", isOn: $useSnapshot)
                 }
             }
         }
@@ -83,7 +83,7 @@ struct ContentView: View {
         .task {
             // Unit tests own their data. Don't run real export scans alongside the importer benchmarks.
             if hostedUnitTests { return }
-            feed.start()
+            feed.start(container: modelContext.container)
             appState.refreshViewportData(modelContainer: modelContext.container)
         }
     }
@@ -100,7 +100,7 @@ struct ContentView: View {
             } else if appState.workspace == .overview {
                 OverviewWorkspace()
             } else {
-                ContentUnavailableView("Local snapshot unavailable", systemImage: "externaldrive")
+                ContentUnavailableView("No imported data yet", systemImage: "externaldrive", description: Text("Connect the export folder or import a file in Data Ingestion."))
             }
         case .labs:
             BiomarkerDashboard()

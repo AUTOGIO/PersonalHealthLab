@@ -1,183 +1,174 @@
-import Foundation
-import SwiftUI
-import UniformTypeIdentifiers
+// Layer: Views — keeps the Health Terminal in step with the SwiftData store.
+// A connected export folder is imported through AppleHealthXMLImporter, the same tested path
+// as Data Ingestion. The terminal then reads the store. No second XML parser.
 
-nonisolated final class SnapshotReader: NSObject, XMLParserDelegate {
-    static let url = URL.applicationSupportDirectory.appending(path:"dashboard-v1.json")
-    static let metrics = ["HeartRate":"Pulse","HeartRateVariabilitySDNN":"HRV","RestingHeartRate":"Resting HR","RespiratoryRate":"Respiration","OxygenSaturation":"SpO₂","BodyMass":"Body mass","BloodPressureSystolic":"Systolic","BloodPressureDiastolic":"Diastolic","AppleExerciseTime":"Exercise","RunningPower":"Power","VO2Max":"VO₂ max","AppleSleepingBreathingDisturbances":"Disturbances"]
-    var seen = Set<[String]>()
-    var pulse = [String:[Double]]()
-    var stages = [String:[String:Double]]()
-    var values = [String:[String:[Double]]]()
-    var sleep = [String:[String:[DateInterval]]]()
-    let date = DateFormatter()
-    let day = DateFormatter()
-    override init() {
-        super.init()
-        for f in [date,day] { f.locale = Locale(identifier:"en_US_POSIX") }
-        date.dateFormat = "yyyy-MM-dd HH:mm:ss Z"
-        day.dateFormat = "yyyy-MM-dd"
-    }
-    func parser(_ parser:XMLParser, didStartElement elementName:String, namespaceURI:String?, qualifiedName:String?, attributes a:[String:String]) {
-        guard elementName == "Record", let type = a["type"]?.components(separatedBy:"Identifier").last,
-              let raw = a["value"], let start = a["startDate"], let end = a["endDate"],
-              type == "SleepAnalysis" || Self.metrics[type] != nil,
-              seen.insert([type,a["sourceName"] ?? "",start,end,raw,a["unit"] ?? ""]).inserted else { return }
-        if type == "SleepAnalysis" {
-            let prefix = "HKCategoryValueSleepAnalysisAsleep"
-            guard raw.hasPrefix(prefix), let from = date.date(from:start), let to = date.date(from:end), to > from else { return }
-            let offset = String(end.suffix(5))
-            if let h = Int(offset.dropFirst().prefix(2)), let m = Int(offset.suffix(2)) {
-                day.timeZone = TimeZone(secondsFromGMT:(offset.hasPrefix("-") ? -1 : 1)*(h*3600+m*60))
-            }
-            var calendar = Calendar(identifier:.gregorian)
-            calendar.timeZone = day.timeZone
-            var tick = from
-            let stage = String(raw.dropFirst(prefix.count))
-            while tick < to, tick.timeIntervalSince(from) < 172800 {
-                guard let bucket = calendar.dateInterval(of:.hour,for:tick), bucket.end > tick else { break }
-                let code = day.string(from:tick) + String(format:" %02d",calendar.component(.hour,from:tick))
-                stages[code,default:[:]][stage,default:0] += min(bucket.end,to).timeIntervalSince(tick)
-                tick = bucket.end
-            }
-            let key = day.string(from:to.addingTimeInterval(43200))
-            for name in ["Sleep",String(raw.dropFirst(prefix.count))] where !name.isEmpty {
-                sleep[name,default:[:]][key,default:[]].append(DateInterval(start:from,end:to))
-            }
-        } else if let name = Self.metrics[type], let v = Double(raw), v.isFinite {
-            if name == "Pulse" { pulse[String(start.prefix(13)),default:[]].append(v) }
-            values[name,default:[:]][String(start.prefix(10)),default:[]].append(type == "OxygenSaturation" ? v*100 : v)
-        }
-    }
-    static func files(_ root:URL) throws -> [URL] {
-        let fm = FileManager.default
-        let folders = try fm.contentsOfDirectory(at:root,includingPropertiesForKeys:nil).filter { $0.lastPathComponent.hasPrefix("apple_health_export_") }
-        var files = [URL]()
-        for folder in folders {
-            files.append(folder.appending(path:"export.xml"))
-            let ecg = folder.appending(path:"electrocardiograms")
-            if fm.fileExists(atPath:ecg.path) {
-                files += try fm.contentsOfDirectory(at:ecg,includingPropertiesForKeys:nil).filter { $0.pathExtension.lowercased() == "csv" }
-            }
-        }
-        guard !files.isEmpty, files.allSatisfy({ $0.resolvingSymlinksInPath().path.hasPrefix(root.resolvingSymlinksInPath().path + "/") }) else { throw CocoaError(.fileReadNoSuchFile) }
+import Foundation
+import os
+import SwiftData
+import SwiftUI
+
+/// Finds exports inside a connected folder and reads ECG CSV files, which the store does not hold.
+nonisolated enum ExportFolder {
+    static func exports(_ root: URL) throws -> [URL] {
+        let folders = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("apple_health_export_") }
+        let files = folders.map { $0.appending(path: "export.xml") }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+        try requireInside(root, files)
         return files.sorted { $0.path < $1.path }
     }
-    static func signature(_ files:[URL]) throws -> String {
-        try files.map { f in
-            let info = try FileManager.default.attributesOfItem(atPath:f.path)
-            guard let size = info[.size] as? Int, size > 0, let d = info[.modificationDate] as? Date else { throw CocoaError(.fileReadCorruptFile) }
-            return "\(f.lastPathComponent):\(size):\(d.timeIntervalSince1970)"
-        }.joined(separator:"|")
+
+    static func electrocardiograms(_ root: URL) throws -> [URL] {
+        let fm = FileManager.default
+        var files: [URL] = []
+        for folder in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            where folder.lastPathComponent.hasPrefix("apple_health_export_") {
+            let ecg = folder.appending(path: "electrocardiograms")
+            if fm.fileExists(atPath: ecg.path) {
+                files += try fm.contentsOfDirectory(at: ecg, includingPropertiesForKeys: nil)
+                    .filter { $0.pathExtension.lowercased() == "csv" }
+            }
+        }
+        try requireInside(root, files)
+        return files.sorted { $0.path < $1.path }
     }
-    func load(_ files:[URL]) throws -> HealthSnapshot {
-        var traces = [String:[Double]]()
-        for file in files {
-            try Task.checkCancellation()
-            if file.pathExtension == "xml" {
-                guard let xml = XMLParser(contentsOf:file) else { throw CocoaError(.fileReadUnknown) }
-                xml.delegate = self
-                xml.shouldResolveExternalEntities = false
-                guard xml.parse() else { throw CocoaError(.fileReadCorruptFile) }
-            } else {
-                let rows = try String(contentsOf:file,encoding:.utf8).components(separatedBy:"\n").map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }
-                guard rows.count > 13, rows[7].contains("512 hertz"), rows[11].contains("µV"),
-                      let key = rows[2].split(separator:",").dropFirst().first else { throw CocoaError(.fileReadCorruptFile) }
-                let samples = rows.dropFirst(13).filter { !$0.isEmpty }.compactMap { Double($0) }
-                guard !samples.isEmpty, samples.allSatisfy(\.isFinite), samples.count == rows.dropFirst(13).filter({ !$0.isEmpty }).count else { throw CocoaError(.fileReadCorruptFile) }
-                traces[String(key)] = samples
-            }
+
+    /// Path, size and modification time. A changed file gets a new fingerprint.
+    static func fingerprint(_ file: URL) throws -> String {
+        let info = try FileManager.default.attributesOfItem(atPath: file.path)
+        guard let size = info[.size] as? Int, size > 0, let date = info[.modificationDate] as? Date else {
+            throw CocoaError(.fileReadCorruptFile)
         }
-        guard !values.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-        var result = [String:[String:Double]]()
-        for (name,days) in values {
-            result[name] = days.mapValues { $0.reduce(0,+)/(name == "Exercise" ? 1 : Double($0.count)) }
+        return "\(file.path):\(size):\(date.timeIntervalSince1970)"
+    }
+
+    /// Reads one Apple Health ECG CSV (512 Hz, µV). Returns the recording's date label and samples.
+    static func electrocardiogram(_ file: URL) throws -> (key: String, samples: [Double]) {
+        let rows = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard rows.count > 13, rows[7].contains("512 hertz"), rows[11].contains("µV"),
+              let key = rows[2].split(separator: ",").dropFirst().first else { throw CocoaError(.fileReadCorruptFile) }
+        let lines = rows.dropFirst(13).filter { !$0.isEmpty }
+        let samples = lines.compactMap { Double($0) }
+        guard !samples.isEmpty, samples.count == lines.count, samples.allSatisfy(\.isFinite) else {
+            throw CocoaError(.fileReadCorruptFile)
         }
-        for (name,days) in sleep {
-            result[name] = days.mapValues { intervals in
-                var last = Date.distantPast
-                var total = 0.0
-                for span in intervals.sorted(by:{ $0.start < $1.start }) {
-                    total += max(0,span.end.timeIntervalSince(max(last,span.start)))
-                    last = max(last,span.end)
-                }
-                return total/3600
-            }
+        return (String(key), samples)
+    }
+
+    private static func requireInside(_ root: URL, _ files: [URL]) throws {
+        let base = root.resolvingSymlinksInPath().path + "/"
+        guard files.allSatisfy({ $0.resolvingSymlinksInPath().path.hasPrefix(base) }) else {
+            throw CocoaError(.fileReadNoSuchFile)
         }
-        return HealthSnapshot(series:result,ecgs:traces,
-            hourlyPulse:pulse.mapValues { $0.reduce(0,+)/Double($0.count) },
-            sleepStages:stages.compactMapValues { row in row.max { $0.value < $1.value }?.key })
     }
 }
 
 @Observable @MainActor final class DashboardFeed {
-    var snapshot:HealthSnapshot?
+    var snapshot: HealthSnapshot?
     var status = "Loading"
     var picking = false
     var revision = 0
-    var folder:URL?
-    private var task: Task<Void,Never>?
+    var folder: URL?
+    private var task: Task<Void, Never>?
+    private var container: ModelContainer?
     private let key = "DashboardReadOnlyRoot"
-    func connect(_ url:URL) {
+    private let importedKey = "DashboardImportedExports"
+    private static let logger = Logger(subsystem: "local.healthlab.PersonalHealthLab", category: "dashboard")
+
+    func connect(_ url: URL) {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
-        if let data = try? url.bookmarkData(options:[.withSecurityScope,.securityScopeAllowOnlyReadAccess],includingResourceValuesForKeys:nil,relativeTo:nil) {
-            UserDefaults.standard.set(data,forKey:key)
+        if let data = try? url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess], includingResourceValuesForKeys: nil, relativeTo: nil) {
+            UserDefaults.standard.set(data, forKey: key)
         }
         folder = url
         start()
     }
+
     func disconnect() {
-        UserDefaults.standard.removeObject(forKey:key)
+        UserDefaults.standard.removeObject(forKey: key)
         folder = nil
         start()
     }
+
     func stop() { task?.cancel() }
+
+    func start(container: ModelContainer) {
+        self.container = container
+        start()
+    }
+
     func start() {
         stop()
-        if folder == nil, let bookmark = UserDefaults.standard.data(forKey:key) {
+        guard let container else { return }
+        if folder == nil, let bookmark = UserDefaults.standard.data(forKey: key) {
             var stale = false
-            folder = try? URL(resolvingBookmarkData:bookmark,options:[.withSecurityScope,.withoutUI],relativeTo:nil,bookmarkDataIsStale:&stale)
+            folder = try? URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale)
         }
         let root = folder
         task = Task {
             let granted = root?.startAccessingSecurityScopedResource() ?? false
             defer { if granted { root?.stopAccessingSecurityScopedResource() } }
-            var previous = ""
-            var last:Date?
+            var ecgs: [String: [Double]] = [:]
+            var ecgFingerprint = ""
+            var storeCount = -1
             while !Task.isCancelled {
                 do {
-                    let url = SnapshotReader.url
-                    let changed = (try? FileManager.default.attributesOfItem(atPath:url.path))?[.modificationDate] as? Date
-                    if changed != last {
-                        let data = try await Task.detached { try JSONDecoder().decode(HealthSnapshot.self,from:Data(contentsOf:url)) }.value
-                        try Task.checkCancellation()
-                        snapshot = data
-                        last = changed
+                    if let root {
+                        try await importChanged(root, into: container)
+                        let files = try ExportFolder.electrocardiograms(root)
+                        let fingerprint = try files.map(ExportFolder.fingerprint).joined(separator: "|")
+                        if fingerprint != ecgFingerprint {
+                            ecgs = try await Task.detached(priority: .utility) {
+                                var traces: [String: [Double]] = [:]
+                                for file in files {
+                                    let trace = try ExportFolder.electrocardiogram(file)
+                                    traces[trace.key] = trace.samples
+                                }
+                                return traces
+                            }.value
+                            ecgFingerprint = fingerprint
+                            storeCount = -1
+                        }
+                    }
+                    try Task.checkCancellation()
+                    let count = try ModelContext(container).fetchCount(FetchDescriptor<HealthObservation>())
+                    if count != storeCount {
+                        let traces = ecgs
+                        let zone = TimeZone.current
+                        snapshot = try await Task.detached(priority: .utility) {
+                            try StoreSnapshot.build(container: container, timeZone: zone, ecgs: traces)
+                        }.value
+                        storeCount = count
                         revision += 1
                     }
-                    if let root {
-                        let files = try SnapshotReader.files(root)
-                        let fingerprint = try SnapshotReader.signature(files)
-                        if fingerprint != previous {
-                            status = "Refreshing…"
-                            let updated = try await Task.detached(priority:.utility) { try SnapshotReader().load(files) }.value
-                            try Task.checkCancellation()
-                            guard try SnapshotReader.signature(SnapshotReader.files(root)) == fingerprint else { throw CocoaError(.fileReadCorruptFile) }
-                            try JSONEncoder().encode(updated).write(to:url,options:.atomic)
-                            snapshot = updated
-                            previous = fingerprint
-                            revision += 1
-                            last = (try FileManager.default.attributesOfItem(atPath:url.path))[.modificationDate] as? Date
-                        }
-                        status = "Auto • 60 s"
-                    } else { status = snapshot == nil ? "Choose export folder" : "Snapshot • Connect folder" }
+                    status = root == nil ? (snapshot == nil ? "Choose export folder" : "Store • Connect folder") : "Auto • 60 s"
                 } catch {
                     if Task.isCancelled { return }
+                    Self.logger.error("Dashboard refresh failed: \(error.localizedDescription, privacy: .public)")
                     status = "Refresh failed • Check folder"
                 }
-                try? await Task.sleep(for:.seconds(root == nil ? 5 : 60))
+                try? await Task.sleep(for: .seconds(root == nil ? 5 : 60))
             }
+        }
+    }
+
+    /// Imports each export.xml whose fingerprint is new. The importer skips records already stored.
+    private func importChanged(_ root: URL, into container: ModelContainer) async throws {
+        var done = Set(UserDefaults.standard.stringArray(forKey: importedKey) ?? [])
+        for file in try ExportFolder.exports(root) {
+            let fingerprint = try ExportFolder.fingerprint(file)
+            guard !done.contains(fingerprint) else { continue }
+            try Task.checkCancellation()
+            status = "Importing \(file.deletingLastPathComponent().lastPathComponent)…"
+            let importer = AppleHealthXMLImporter(modelContainer: container)
+            let result = await importer.importFile(url: file, progressHandler: { _ in }, checkCancellation: { Task.isCancelled })
+            guard result.status == .completed else {
+                throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: result.errorDescription ?? "Import \(result.status.rawValue)"])
+            }
+            done.insert(fingerprint)
+            UserDefaults.standard.set(Array(done), forKey: importedKey)
         }
     }
 }

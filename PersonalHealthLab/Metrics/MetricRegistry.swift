@@ -9,6 +9,7 @@ nonisolated enum MetricCategory: String, Sendable, Equatable {
     case oxygen
     case fitness
     case therapy
+    case body
 }
 
 nonisolated enum MetricValidationStatus: String, Sendable, Equatable {
@@ -64,6 +65,11 @@ nonisolated private enum MetricLinks {
     static let vo2 = URL(string: "https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/vo2max")!
     static let breathing = URL(string: "https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/applesleepingbreathingdisturbances")!
     static let wrist = URL(string: "https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/applesleepingwristtemperature")!
+    static let bodyMass = URL(string: "https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/bodymass")!
+    static let systolic = URL(string: "https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/bloodpressuresystolic")!
+    static let diastolic = URL(string: "https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/bloodpressurediastolic")!
+    static let exercise = URL(string: "https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/appleexercisetime")!
+    static let runningPower = URL(string: "https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/runningpower")!
     static let airMini = URL(string: "https://www.resmed.com/en-us/products/cpap/machines/airmini/")!
     static let airMiniScore = URL(string: "https://ap.resmed.com/knowledge/how-does-the-airmini-app-calculate-the-therapy-score")!
 }
@@ -258,6 +264,71 @@ nonisolated private enum MetricSeed {
             interpretation: "The score is the number shown for that night. \(noCutoff)",
             limitations: "How the score is produced has not been confirmed. It is not a clinical scale.",
             references: [MetricLinks.airMini, MetricLinks.airMiniScore],
+            referenceConfirmation: .unconfirmed
+        ),
+        metric(
+            id: "bodyMass",
+            displayName: "Body mass",
+            category: .body,
+            unit: "kg",
+            sources: ["Apple Health"],
+            formula: nil,
+            definition: "Body mass recorded in Apple Health by a scale, an app, or manual entry.",
+            interpretation: "Compare one reading with the same person's other readings. \(noCutoff)",
+            limitations: "Scales, clothing, and time of day change the recorded number. This app keeps the unit as written.",
+            references: [MetricLinks.bodyMass],
+            referenceConfirmation: .unconfirmed
+        ),
+        metric(
+            id: "bloodPressureSystolic",
+            displayName: "Systolic blood pressure",
+            category: .heart,
+            unit: "mmHg",
+            sources: ["Apple Health"],
+            formula: nil,
+            definition: "The systolic number of a blood pressure reading recorded in Apple Health.",
+            interpretation: "The value is kept as reported. \(noCutoff)",
+            limitations: "Cuff, posture, and timing change the reading. This app does not classify blood pressure.",
+            references: [MetricLinks.systolic],
+            referenceConfirmation: .unconfirmed
+        ),
+        metric(
+            id: "bloodPressureDiastolic",
+            displayName: "Diastolic blood pressure",
+            category: .heart,
+            unit: "mmHg",
+            sources: ["Apple Health"],
+            formula: nil,
+            definition: "The diastolic number of a blood pressure reading recorded in Apple Health.",
+            interpretation: "The value is kept as reported. \(noCutoff)",
+            limitations: "Cuff, posture, and timing change the reading. This app does not classify blood pressure.",
+            references: [MetricLinks.diastolic],
+            referenceConfirmation: .unconfirmed
+        ),
+        metric(
+            id: "appleExerciseTime",
+            displayName: "Exercise time",
+            category: .fitness,
+            unit: "min",
+            sources: ["Apple Health"],
+            formula: nil,
+            definition: "Minutes Apple Health counts as exercise. Daily views add the samples for a day.",
+            interpretation: "Compare one day with the same person's other days. \(noCutoff)",
+            limitations: "The source decides which movement counts as exercise.",
+            references: [MetricLinks.exercise],
+            referenceConfirmation: .unconfirmed
+        ),
+        metric(
+            id: "runningPower",
+            displayName: "Running power",
+            category: .fitness,
+            unit: "W",
+            sources: ["Apple Health"],
+            formula: nil,
+            definition: "Running power estimated by the source during a run, in watts.",
+            interpretation: "The value is kept as reported. \(noCutoff)",
+            limitations: "This is an estimate from the device, not a measured force.",
+            references: [MetricLinks.runningPower],
             referenceConfirmation: .unconfirmed
         ),
     ]
