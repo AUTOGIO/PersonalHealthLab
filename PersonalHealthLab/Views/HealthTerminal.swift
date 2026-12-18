@@ -17,13 +17,6 @@ nonisolated struct HealthSnapshot: Codable, Sendable {
         return ranges.mapValues { range in (0..<90).map { _ in Double.random(in:range) } }
     }()
     static let units = ["Pulse":"bpm","HRV":"ms","Resting HR":"bpm","Sleep":"h","Core":"h","REM":"h","Deep":"h","Respiration":"breaths/min","SpO₂":"%","Disturbances":"count","Exercise":"min","Power":"W","Body mass":"kg","Systolic":"mmHg","Diastolic":"mmHg","VO₂ max":"mL/kg/min","AHI":"events/h","Usage":"h","Leak":"L/min","Pressure":"cmH₂O","Glucose":"mg/dL","LDL":"mg/dL","Ferritin":"ng/mL","HbA1c":"%"]
-    static func correlation(_ x:[Double], _ y:[Double]) -> Double? {
-        guard x.count == y.count, x.count >= 3 else { return nil }
-        let a = vDSP.add(-vDSP.mean(x), x)
-        let b = vDSP.add(-vDSP.mean(y), y)
-        let scale = sqrt(vDSP.dot(a,a) * vDSP.dot(b,b))
-        return scale > 0 ? vDSP.dot(a,b)/scale : nil
-    }
 }
 
 struct HealthTerminal: View {
@@ -75,7 +68,9 @@ struct HealthTerminal: View {
     private var start: Date {
         Calendar.current.date(byAdding:.day,value:1-(timeframe.dayCount ?? 36500),to:end) ?? .distantPast
     }
-    private func values(_ name:String) -> [Date:Double] {
+    private func values(_ name:String) -> [Date:Double] { values(name,all:false) }
+    /// Daily values in the selected range, or every recorded day when `all` is true.
+    private func values(_ name:String, all:Bool) -> [Date:Double] {
         var output = [Date:Double]()
         if demo, let samples = HealthSnapshot.examples[name] {
             for (i,v) in samples.prefix(timeframe.dayCount ?? 90).enumerated() {
@@ -85,7 +80,7 @@ struct HealthTerminal: View {
             let dates = self.dates
             let start = self.start
             for (key,v) in snapshot.series[name] ?? [:] {
-                if let d = dates[key], d >= start { output[d] = v }
+                if let d = dates[key], all || d >= start { output[d] = v }
             }
         }
         return output
@@ -128,10 +123,15 @@ struct HealthTerminal: View {
                 Text("Selected range").font(.headline)
                 Text((demo ? "Generated days" : "Observed days") + "  ·  \(map.count)")
                 if map.isEmpty { Text("No recorded samples. Fake previews are excluded.").foregroundStyle(.orange) }
-                if !map.isEmpty {
-                    Text("Mean  ·  " + vDSP.mean(Array(map.values)).formatted(.number.precision(.fractionLength(2))) + " " + unit)
-                    Text("Minimum  ·  " + (map.values.min() ?? 0).formatted(.number.precision(.fractionLength(2))))
-                    Text("Maximum  ·  " + (map.values.max() ?? 0).formatted(.number.precision(.fractionLength(2))))
+                if let stats = HealthStatistics.summary(Array(map.values)) {
+                    Text("Mean  ·  " + stats.mean.formatted(.number.precision(.fractionLength(2))) + " " + unit)
+                    Text("Minimum  ·  " + stats.minimum.formatted(.number.precision(.fractionLength(2))))
+                    Text("Maximum  ·  " + stats.maximum.formatted(.number.precision(.fractionLength(2))))
+                }
+                if !demo, let base = HealthStatistics.baseline(values(name,all:true),before:day) {
+                    Text("Own 28-day baseline").font(.headline)
+                    Text("Mean  ·  " + base.mean.formatted(.number.precision(.fractionLength(2))) + " " + unit)
+                    Text("SD  ·  " + (base.standardDeviation?.formatted(.number.precision(.fractionLength(2))) ?? "—") + "    n = \(base.count) days")
                 }
                 Divider()
                 Text("Metric Registry").font(.headline)
@@ -283,7 +283,7 @@ struct HealthTerminal: View {
         let pair = page == .sleep ? ["Sleep","HRV"] : Array(names.prefix(2))
         let a = values(pair[0]), b = values(pair[1])
         let days = a.keys.filter { b[$0] != nil }.sorted()
-        let r = HealthSnapshot.correlation(days.compactMap { a[$0] },days.compactMap { b[$0] })
+        let r = HealthStatistics.pearson(a,b).r
         return VStack(alignment:.leading,spacing:10) {
             Text((demo ? "FAKE  /  " : "") + pair.joined(separator:" × ")).font(.headline)
             Text("Pearson r  " + (r?.formatted(.number.precision(.fractionLength(3))) ?? "—") + "    n = \(days.count)").font(.title3.monospacedDigit()).foregroundStyle(.cyan)
@@ -313,8 +313,7 @@ struct HealthTerminal: View {
         var points = [SIMD3<Float>]()
         for i in matrix.indices {
             for j in matrix.indices {
-                let dates = maps[i].keys.filter { maps[j][$0] != nil }
-                if let r = HealthSnapshot.correlation(dates.compactMap { maps[i][$0] },dates.compactMap { maps[j][$0] }) {
+                if let r = HealthStatistics.pearson(maps[i],maps[j]).r {
                     points.append(SIMD3(Float(i),Float(j),Float(r)))
                 }
             }
@@ -531,10 +530,10 @@ struct HealthTerminal: View {
                     GridRow {
                         Text(matrix[i])
                         ForEach(matrix.indices,id:\.self) { j in
-                            let days = maps[i].keys.filter { maps[j][$0] != nil }
-                            let r = HealthSnapshot.correlation(days.compactMap { maps[i][$0] },days.compactMap { maps[j][$0] })
+                            let pairing = HealthStatistics.pearson(maps[i],maps[j])
+                            let r = pairing.r
                             Button { selectedPair = [matrix[i],matrix[j]] } label: {
-                                Text((r?.formatted(.number.precision(.fractionLength(2))) ?? "—") + "  n=\(days.count)")
+                                Text((r?.formatted(.number.precision(.fractionLength(2))) ?? "—") + "  n=\(pairing.sharedDays)")
                                     .frame(maxWidth:.infinity).padding(.vertical,8)
                                     .background(((r ?? 0) < 0 ? Color.orange : .mint).opacity(0.08+0.58*abs(r ?? 0)),in:RoundedRectangle(cornerRadius:5))
                             }.buttonStyle(.plain)

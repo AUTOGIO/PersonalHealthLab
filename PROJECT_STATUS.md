@@ -4,15 +4,18 @@ Updated 2026-12-18.
 
 ## Current state
 
-- Committed: Phase 1 shell and schema, Phase 2 Apple Health importer (`82f25ab`), lab report reader and Blood Tests view, Health Terminal dashboard with Metal surface and new workspaces.
-- `xcodebuild ... -only-testing:PersonalHealthLabTests test` → `** TEST SUCCEEDED **`, 48 tests in 8 suites.
-- Phase 3 (AirMini entry and OCR) and Phase 4 (Accelerate math with known-answer tests) are not done. Parts of Phases 5, 6 and 9 were built ahead of them.
-- Known drift: the default Overview reads a folder snapshot (`dashboard-v1.json`) built by a second parser, not the SwiftData importer. Correlations are computed in that snapshot code, not in `Analytics/`.
+- Committed: Phase 1 shell and schema, Phase 2 Apple Health importer (`82f25ab`), lab report reader and Blood Tests view, Health Terminal with Metal surface and new workspaces.
+- One data pipeline. A connected export folder and Data Ingestion both go through `AppleHealthXMLImporter` into SwiftData. The Terminal reads the store through `Analytics/StoreSnapshot`. ECG CSVs are read into memory only.
+- Descriptive statistics (summary, Pearson r on shared days, the person's own 28-day baseline) live in `Analytics/HealthStatistics` on Accelerate, with known-answer tests. The inspector shows the baseline's n.
+- `xcodebuild ... -only-testing:PersonalHealthLabTests test` → `** TEST SUCCEEDED **`, 55 tests in 8 suites.
+- Phase 3 (AirMini entry and OCR) is not done. Parts of Phases 5, 6 and 9 were built ahead of it.
 
-## Next, in order
+## Open items
 
-1. Overview reads SwiftData through the tested importer. Retire the snapshot path and `Scripts/dashboard_data.py`.
-2. Baselines and correlations move to `Analytics/` on Accelerate, with known-answer tests on synthetic data.
+- Day boundaries use the Mac's current time zone. The store keeps instants, not the export's offset.
+- `Documentation/USER_GUIDE.html` still describes the retired folder snapshot. `USER_GUIDE.md` is current.
+- `Scripts/dashboard_data.py` is unused and awaits the owner's decision to delete it.
+- The UI test `DashboardNavigationTests` needs imported data in the store and was not run here.
 
 ## History
 

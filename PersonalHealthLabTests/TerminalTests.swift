@@ -5,10 +5,43 @@ import Testing
 struct TerminalTests {
     @Test func pearsonKnownAnswers() {
         let a = [1.0,2,3,4]
-        #expect(abs((HealthSnapshot.correlation(a,a) ?? 0)-1) < 1e-10)
-        #expect(abs((HealthSnapshot.correlation(a,Array(a.reversed())) ?? 0)+1) < 1e-10)
-        #expect(HealthSnapshot.correlation(a,[2,2,2,2]) == nil)
-        #expect(HealthSnapshot.correlation([1,2],[2,3]) == nil)
+        #expect(abs((HealthStatistics.pearson(a,a) ?? 0)-1) < 1e-10)
+        #expect(abs((HealthStatistics.pearson(a,Array(a.reversed())) ?? 0)+1) < 1e-10)
+        #expect(HealthStatistics.pearson(a,[2,2,2,2]) == nil)
+        #expect(HealthStatistics.pearson([1,2],[2,3]) == nil)
+        // Textbook pair: r = 3 / sqrt(15) = 0.774596669...
+        #expect(abs((HealthStatistics.pearson([1,2,3,4,5],[2,4,5,4,5]) ?? 0)-0.7745966692414834) < 1e-12)
+    }
+    @Test func pearsonAlignsSharedDaysOnly() {
+        let x = [1:1.0, 2:2, 3:3, 4:4, 5:5, 9:100]
+        let y = [1:2.0, 2:4, 3:5, 4:4, 5:5, 7:-50]
+        let pairing = HealthStatistics.pearson(x,y)
+        #expect(pairing.sharedDays == 5)
+        #expect(abs((pairing.r ?? 0)-0.7745966692414834) < 1e-12)
+        #expect(HealthStatistics.pearson([1:1.0,2:2],[1:1.0,2:2]) == .init(r:nil,sharedDays:2))
+    }
+    @Test func summaryKnownAnswers() throws {
+        let s = try #require(HealthStatistics.summary([2,4,4,4,5,5,7,9]))
+        #expect(s.count == 8)
+        #expect(s.mean == 5)
+        #expect(abs((s.standardDeviation ?? 0)-(32.0/7).squareRoot()) < 1e-12)
+        #expect(s.minimum == 2 && s.maximum == 9)
+        #expect(HealthStatistics.summary([3])?.standardDeviation == nil)
+        #expect(HealthStatistics.summary([]) == nil)
+        #expect(HealthStatistics.summary([.nan,1,3])?.mean == 2)
+    }
+    @Test func baselineUsesTrailingWindowOnly() throws {
+        var calendar = Calendar(identifier:.gregorian)
+        calendar.timeZone = TimeZone(identifier:"UTC")!
+        let day0 = Date(timeIntervalSince1970:1_767_225_600)
+        func day(_ n:Int) -> Date { calendar.date(byAdding:.day,value:n,to:day0)! }
+        var series = [Date:Double]()
+        for n in 0..<40 { series[day(n)] = Double(n) }
+        // Before day 30 with a 7-day window: days 23...29, mean 26.
+        let base = try #require(HealthStatistics.baseline(series,before:day(30),windowDays:7,calendar:calendar))
+        #expect(base.count == 7)
+        #expect(base.mean == 26)
+        #expect(HealthStatistics.baseline(series,before:day(0),windowDays:7,calendar:calendar) == nil)
     }
     @Test func demoSeriesAreIsolated() {
         #expect(Set(HealthSnapshot.examples.keys) == Set(["Usage","AHI","Pressure","Leak","Glucose","LDL","Ferritin","HbA1c"]))
