@@ -18,7 +18,7 @@ Think of a bookshelf, a summary card and a separate lab notebook. The bookshelf 
 | --- | --- |
 | Original exports | Your files stay in the selected folder. The dashboard reads them without editing them. |
 | Local store | The SwiftData database. Connected exports and manual imports both land here. ECG samples are reread from the folder at launch. |
-| Data Ingestion | Manual imports and batch history persist in a separate SwiftData database on this Mac. |
+| Data Ingestion | Manual imports and batch history persist in the same local store as connected exports. |
 | Preferences | Dashboard magnification and the read-only folder bookmark normally survive relaunch. macOS can require you to reconnect a moved folder. |
 | Temporary session | The in-memory database is discarded on Start over, Done or quit. The selected XML file remains on disk. |
 | Viewing state | Expect the date range, cursor, camera position and selected workspace to reset. Random examples may change after relaunch. |
@@ -156,6 +156,8 @@ A request tells a lab what to measure. A report tells you what it measured. The 
 | A FAKE chart appears | Select ALL and check recorded dates. A fake preview is excluded from real summaries. Import a daily CSV to replace the CPAP demo. Lab Biomarkers switches to saved results after entry. |
 | Imported but no new point | Check Dup, Unsupported and Invalid. Check the time range: it ends at the last recorded day. |
 | Controls seem crowded | Click the percentage to restore 100%, expand the window or use Settings. Keyboard shortcuts are ⌘−, ⌘= and ⌘0. |
+
+**Copy the daily table to Excel.** Open the toolbar status menu and choose **Copy daily table for Excel**, then paste into an empty sheet. Each row is a date and each column is a metric with its unit. An empty cell means no observation, not zero. Decimals use your Mac's number format. The copy is one-way and changes nothing in the app. It goes to the clipboard because the app cannot write files you choose.
 
 **For developers.** DashboardRefresh.swift scans the folder and calls AppleHealthXMLImporter. Analytics/StoreSnapshot.swift turns the store into daily series. HealthTerminal.swift controls chart selection and units. AppleHealthTypeMap.swift and MetricRegistry.swift list the supported types. The manual database uses SwiftData with CloudKit disabled.
 

@@ -1,5 +1,6 @@
 // Layer: Views — macOS shell. Toolbar and sidebar use the system chrome. Analytical panes stay opaque.
 
+import AppKit
 import SwiftData
 import UniformTypeIdentifiers
 import SwiftUI
@@ -82,6 +83,14 @@ struct ContentView: View {
                     Button("Connect personal_health_data folder…") { feed.picking = true }
                     Button("Start empty test session…") { testing = true }
                     Button("Refresh now") { feed.start() }
+                    Button("Copy daily table for Excel") {
+                        // Tab-separated text pastes into Excel columns. The sandbox keeps
+                        // user-selected files read-only, so the export goes to the clipboard.
+                        guard let snapshot = feed.snapshot else { return }
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(DailyTable.make(snapshot, decimal: Locale.current.decimalSeparator ?? "."), forType: .string)
+                    }
+                    .disabled(feed.snapshot == nil)
                     if feed.folder != nil { Button("Disconnect folder") { feed.disconnect() } }
                 }
                 if appState.workspace == .overview {
