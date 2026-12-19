@@ -51,6 +51,7 @@ nonisolated enum SurfaceFit {
     let queue:MTLCommandQueue
     let pipeline:MTLRenderPipelineState
     let depth:MTLDepthStencilState
+    let markerDepth:MTLDepthStencilState
     init() throws {
         guard let gpu = MTLCreateSystemDefaultDevice(), let commands = gpu.makeCommandQueue() else { throw CocoaError(.featureUnsupported) }
         device = gpu
@@ -100,6 +101,11 @@ nonisolated enum SurfaceFit {
         z.isDepthWriteEnabled = true
         guard let d = gpu.makeDepthStencilState(descriptor:z) else { throw CocoaError(.featureUnsupported) }
         depth = d
+        // Draw observations over the fitted surface without modifying its depth buffer.
+        z.depthCompareFunction = .always
+        z.isDepthWriteEnabled = false
+        guard let markers = gpu.makeDepthStencilState(descriptor:z) else { throw CocoaError(.featureUnsupported) }
+        markerDepth = markers
     }
 }
 
@@ -139,7 +145,7 @@ final class SurfaceCanvas: MTKView {
             encoder.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:count)
         }
         if !points.isEmpty, let p = device?.makeBuffer(bytes:points,length:points.count*16) {
-            encoder.setDepthStencilState(nil)
+            encoder.setDepthStencilState(gpu.markerDepth)
             encoder.setVertexBuffer(p,offset:0,index:0)
             encoder.drawPrimitives(type:.point,vertexStart:0,vertexCount:points.count)
         }

@@ -21,6 +21,8 @@ Track A review, 2026-12-19. History of Phases 0 and 1: [Archive/PROJECT_HISTORY.
 
 ### Track A visual checks
 
+Xcode Metal API Validation exposed a crash when the marker pass supplied a nil depth state. The pass now always draws markers without writing depth. The validated synthetic run displayed faded corners and visible observations. Coverage showed 67% for 20 of 30 days, with America/Fortaleza as the local zone. Both DashboardNavigationTests passed in Xcode, including switching through Wireframe, Points and Surface. The macOS build, 73 Swift Testing cases and two XCTest cases passed.
+
 On macOS, the synthetic run showed rounded coverage and the same zone in the inspector and daily records. After relaunch, the isolated test database and preferences displayed the saved lab result, interval and calendar note. Finder exposed the temporary store through **Reveal Store Folder**. The Metal framebuffer showed faded edges, distinct Surface, Wireframe and Points modes, white markers and a selected orange marker. The numerical clamp and therapy model round-trip are covered by unit tests.
 
 Run the navigation suite from a logged-in desktop with the following command.
@@ -32,10 +34,9 @@ xcodebuild -project PersonalHealthLab.xcodeproj -scheme PersonalHealthLab -desti
 ## Open items
 
 - Day boundaries use the Mac's current time zone. The store keeps instants, not the export's offset.
-- The acceptance criteria of plan v1.5 live only in the external plan, which agents may not read. Copy them into [MASTER_PROJECT_PLAN.md](MASTER_PROJECT_PLAN.md).
+- Review the [Phase 3–5 checklist](MASTER_PROJECT_PLAN.md#phase-35-acceptance-review) derived from v1.5 before closing the MVP gate.
 - The Metal toolchain component was missing in Phase 0, so offline `.metal` compilation fails. The surface compiles its shaders at runtime.
 
-### Ready for owner confirmation
+### Retired snapshot workflow
 
-- [ ] Decide whether to retire `Scripts/dashboard_data.py`. Retained.
-- [ ] Decide whether to retire `Documentation/Archive/USER_GUIDE.html`. Retained. The current guide is `Documentation/USER_GUIDE.md`.
+The [legacy generator](../Archive/dashboard_data.py) and [HTML guide](../Archive/USER_GUIDE.html) are archived together for historical reference. The generator writes the retired snapshot format and is outside the active workflow. Use the [current user guide](../USER_GUIDE.md) for the SwiftData pipeline.

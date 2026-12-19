@@ -26,6 +26,15 @@ struct DashboardNavigationTests {
             }
             let header = app.descendants(matching:.any)["source-" + key].firstMatch
             try #require(header.waitForExistence(timeout:20), "Missing dashboard for \(key)")
+            if key == "space" {
+                // Exercise the marker pass with and without the fitted triangles.
+                for mode in ["Wireframe", "Points", "Surface"] {
+                    let control = app.radioButtons[mode].firstMatch
+                    try #require(control.waitForExistence(timeout:5))
+                    control.click()
+                    #expect(app.state == .runningForeground)
+                }
+            }
             if key == "labs" {
                 #expect(app.buttons["Open Blood Tests"].firstMatch.exists)
                 #expect(app.descendants(matching:.any)["show-fake"].firstMatch.exists)
