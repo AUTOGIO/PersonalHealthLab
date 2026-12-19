@@ -23,6 +23,7 @@ struct PersonalHealthLabApp: App {
             switch launch {
             case .ready(let container):
                 ContentView()
+                    .defaultAppStorage(TestSession.preferences)
                     .environment(appState)
                     .modelContainer(container)
             case .failed(let message):
@@ -39,6 +40,7 @@ struct PersonalHealthLabApp: App {
 extension StoreLaunch {
     static func open() -> StoreLaunch {
         do {
+            if TestSession.isolated { return .ready(try TestSession.make(seeded:TestSession.navigation)) }
             return .ready(try HealthLabStore.makeContainer(inMemory: false))
         } catch {
             HealthLabStore.logger.error("ModelContainer failed: \(error.localizedDescription, privacy: .public)")

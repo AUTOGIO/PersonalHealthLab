@@ -6,6 +6,7 @@ import XCUIAutomation
 struct DashboardNavigationTests {
     @Test func workspaceLaunches() throws {
         let app = XCUIApplication()
+        app.launchEnvironment["PHL_SYNTHETIC_SESSION"] = "1"
         for key in ["therapy","blood","overview","sleep","cardio","correlation","respiratory","training","ecg","labs","space"] {
             app.launchEnvironment["PHL_WORKSPACE"] = key
             app.launch()
@@ -31,7 +32,8 @@ struct DashboardNavigationTests {
                 app.terminate()
                 continue
             }
-            if key == "therapy", app.radioButtons["CPAP CSV"].firstMatch.exists {
+            if key == "therapy" {
+                try #require(app.radioButtons["CPAP CSV"].firstMatch.exists)
                 let toggle = app.descendants(matching:.any)["study-fill"].firstMatch
                 try #require(toggle.waitForExistence(timeout:5))
                 try #require(app.staticTexts["study-mixed"].firstMatch.exists)
@@ -44,11 +46,12 @@ struct DashboardNavigationTests {
                 try #require(app.staticTexts["study-mixed"].firstMatch.waitForExistence(timeout:5))
                 app.radioButtons["CPAP CSV"].firstMatch.click()
             }
-            let fake = key == "therapy" && app.staticTexts["FAKE preview"].firstMatch.exists
+            let fake = key == "therapy"
+            if fake { try #require(app.staticTexts["FAKE preview"].firstMatch.exists) }
             if fake {
                 #expect(!app.staticTexts["No shared dates"].firstMatch.exists)
             }
-            let source = fake ? "FAKE • RANDOM TEST DATA" : (key == "therapy" ? "CPAP  /  DAILY CSV" : "APPLE HEALTH  /  LOCAL STORE")
+            let source = fake ? "FAKE • RANDOM TEST DATA" : (key == "therapy" ? "CPAP  /  DAILY CSV" : "FAKE  /  SYNTHETIC SESSION")
             #expect(app.staticTexts[source].firstMatch.exists || header.label.contains(source))
             if ProcessInfo.processInfo.environment["PHL_VISUAL_QA"] == "1" {
                 let folder = URL.temporaryDirectory.appending(path:"PHLVisualQA")
@@ -63,12 +66,16 @@ struct DashboardNavigationTests {
 extension DashboardNavigationTests {
     @Test func evidenceControls() throws {
         let app = XCUIApplication()
+        app.launchEnvironment["PHL_SYNTHETIC_SESSION"] = "1"
         app.launchEnvironment["PHL_WORKSPACE"] = "sleep"
         app.launch()
         defer { app.terminate() }
         let button = app.buttons["Data quality & analysis"].firstMatch
         try #require(button.waitForExistence(timeout:20))
         button.click()
+        #expect(app.staticTexts["20/30 · 67%"].firstMatch.waitForExistence(timeout:5))
+        let zone = "Day boundaries • " + TimeZone.current.identifier + " • Sleep uses noon to noon"
+        #expect(app.staticTexts[zone].firstMatch.exists)
         for tab in ["Lag & sensitivity","Raw samples","Calendar notes","Coverage"] {
             let control = app.descendants(matching:.any).matching(NSPredicate(format:"label == %@ OR title == %@",tab,tab)).firstMatch
             try #require(control.waitForExistence(timeout:5), "Missing \(tab)")

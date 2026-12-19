@@ -9,6 +9,10 @@ struct StudyNight: Decodable, Identifiable {
     var recorded: Bool { day == anchor }
 
     static func load() -> [StudyNight] {
+        if TestSession.isolated {
+            return [StudyNight(day:"2001-01-01",anchor:"2001-01-01",values:[240,2,8,2,40,15,4,4,63]),
+                    StudyNight(day:"2001-01-02",anchor:"2001-01-01",values:[250,2,8,2,41,15,4,4,64])]
+        }
         let url = URL.applicationSupportDirectory.appending(path:"myair-study.json")
         guard let data = try? Data(contentsOf:url),
               let nights = try? JSONDecoder().decode([Self].self,from:data),

@@ -106,7 +106,7 @@ private struct BiomarkerCard:View {
                 }
                 if !series.fake {
                     DisclosureGroup("Lab reference interval • selected result") {
-                        let key = "range|\(series.id.analyte)|\(series.id.unit)|\(focus.date.timeIntervalSince1970)"
+                        let key = ReviewText.interval(series.id.analyte,series.id.unit,focus.date)
                         LocalText(key:key,prompt:"Copy the interval from the report (\(series.id.unit))").id(key)
                     }
                 }

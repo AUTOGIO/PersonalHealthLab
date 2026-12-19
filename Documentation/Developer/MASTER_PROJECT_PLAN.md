@@ -18,3 +18,23 @@ Work stops after each phase for review. The MVP gate is the end of Phase 5.
 | 9 | Tier 2–4 visuals: Chart3D surfaces, Metal, RealityKit | Optional | Partly built (Chart3D, Metal) |
 | 10 | Optional cloud AI with explicit permission | Optional | Not started |
 | 11 | Optional App Intents, Shortcuts, Visual Intelligence | Optional | Not started |
+
+## Owner input required — v1.5 acceptance criteria for Phases 3–5
+
+These are placeholders. Paste each criterion verbatim from the external plan as its own unchecked item, then attach evidence and record the review decision. The MVP gate remains open pending owner review.
+
+### Phase 3 — AirMini entry, OCR and sync
+
+- [ ] Paste Phase 3 criteria here.
+- [ ] Record verification evidence and owner decision.
+
+### Phase 4 — Statistics and baselines
+
+- [ ] Paste Phase 4 criteria here.
+- [ ] Record verification evidence and owner decision.
+
+### Phase 5 — Terminal and MVP gate
+
+- [ ] Paste Phase 5 criteria here.
+- [ ] Record verification evidence and owner decision.
+- [ ] Confirm all three phase reviews before closing the gate.

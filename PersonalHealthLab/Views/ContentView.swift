@@ -102,7 +102,7 @@ struct ContentView: View {
             if case .success(let url) = result { feed.connect(url) }
         }
         .onOpenURL { url in
-            if url.isFileURL && url.lastPathComponent == "personal_health_data" {
+            if !TestSession.isolated, url.isFileURL && url.lastPathComponent == "personal_health_data" {
                 feed.connect(url)
             }
         }
@@ -141,6 +141,14 @@ struct ContentView: View {
             MetricLibraryView()
         case .settings:
             Form {
+                Section("Local database") {
+                    Text("Quit the app before copying the store folder. Include the database and all companion files.")
+                    Button("Reveal Store Folder") {
+                        if let store = modelContext.container.configurations.first?.url {
+                            NSWorkspace.shared.activateFileViewerSelecting([store])
+                        }
+                    }.disabled(modelContext.container.configurations.first?.isStoredInMemoryOnly != false)
+                }
                 Section("Dashboard text size") {
                     Stepper("\(textPercent)%",value:$textPercent,in:80...150,step:10)
                     Button("Reset to 100%") { textPercent = 100 }

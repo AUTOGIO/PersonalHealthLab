@@ -8,6 +8,7 @@ struct LabOrder: Decodable {
     let blood:[String]
     let cardiac:[String]
     static func load() -> LabOrder? {
+        if TestSession.isolated { return LabOrder(date:"Synthetic",blood:["00000001|FAKE sample"],cardiac:[]) }
         let path = URL.applicationSupportDirectory.appending(path:"lab-order.json")
         guard let bytes = try? Data(contentsOf:path) else { return nil }
         return try? JSONDecoder().decode(Self.self,from:bytes)

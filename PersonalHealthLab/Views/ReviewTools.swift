@@ -45,7 +45,7 @@ struct EvidencePanel: View {
                     }
                     RawDay(day:day,name:raw)
                 } else {
-                    LocalText(key:"note-"+LocalDay.key(day),prompt:"Exercise, medication, travel or context")
+                    LocalText(key:ReviewText.note(day),prompt:"Exercise, medication, travel or context")
                         .id(day)
                 }
             }
@@ -66,7 +66,7 @@ struct EvidencePanel: View {
                         HStack {
                             Text(name)
                             Spacer()
-                            Text("\(n)/\(count) · \(Int((100 * Double(n) / Double(count)).rounded()))%").monospacedDigit()
+                            Text("\(n)/\(count) · \(StoreSnapshot.coveragePercent(observed:n,days:count))%").monospacedDigit()
                         }
                         ProgressView(value:Double(n)/Double(count))
                     }.padding(8)
@@ -141,15 +141,16 @@ struct LocalText:View {
     let prompt:String
     @State private var draft = ""
     @State private var status = ""
-    @AppStorage("review-text-v1") private var storage = Data()
+    @AppStorage(ReviewText.storageKey) private var storage = Data()
     var body: some View {
-        let records = (try? JSONDecoder().decode([String:String].self,from:storage)) ?? [:]
+        let records = ReviewText.read(storage)
         HStack {
             TextField(prompt,text:$draft)
             Button("Save") {
-                var next = records
-                next[key] = draft.isEmpty ? nil : draft
-                if let data = try? JSONEncoder().encode(next) { storage = data; status = draft.isEmpty ? "Removed" : "Saved" }
+                do {
+                    storage = try ReviewText.updated(storage,key:key,text:draft)
+                    status = draft.isEmpty ? "Removed" : "Saved"
+                } catch { status = "Could not save. Existing entries preserved." }
             }
             Text(status)
         }.onAppear { draft = records[key] ?? "" }.onChange(of:draft) { status = "" }

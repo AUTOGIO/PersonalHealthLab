@@ -5,6 +5,7 @@ import Accelerate
 nonisolated struct HealthSnapshot: Codable, Sendable {
     let series: [String:[String:Double]]
     let ecgs: [String:[Double]]
+    var dayZone:String? = nil
     var origins: [String:[String:Set<String>]]? = nil
     var rejectedUnits:Int? = nil
     var hourlyPulse:[String:Double]? = nil
@@ -32,9 +33,9 @@ struct HealthTerminal: View {
     @State private var size = 0.055
     @State private var selectedPair = ["HRV","Sleep"]
     @AppStorage("therapy-v1") private var therapyData = Data()
-    @AppStorage("review-text-v1") private var notesData = Data()
+    @AppStorage(ReviewText.storageKey) private var notesData = Data()
     private var notes:[Date:String] {
-        let rows = (try? JSONDecoder().decode([String:String].self,from:notesData)) ?? [:]
+        let rows = ReviewText.read(notesData)
         var output = [Date:String]()
         for (key,text) in rows where key.hasPrefix("note-") {
             if let d = Self.formatter.date(from:String(key.dropFirst(5))) { output[d] = text }
@@ -146,6 +147,9 @@ struct HealthTerminal: View {
     private var knowledge: some View {
         VStack(alignment:.leading,spacing:14) {
             Text("Metric Knowledge Inspector").font(.headline)
+            if let zone = snapshot.dayZone {
+                Text("Day boundaries • " + zone + " • Sleep uses noon to noon").font(.caption)
+            }
             Divider()
             if page == .ecg {
                 Text("Lead I • ECG").foregroundStyle(.cyan)
@@ -159,7 +163,7 @@ struct HealthTerminal: View {
                 let map = values(name)
                 let day = cursor.map { Calendar.current.startOfDay(for:$0) } ?? map.keys.max() ?? end
                 let unit = HealthSnapshot.units[name] ?? ""
-                Text(demo ? "FAKE • Demo values" : (page == .therapy ? "CPAP CSV • Daily" : "Apple Health • Daily")).font(.caption.bold()).foregroundStyle(demo ? Color.orange : .mint)
+                Text(demo ? "FAKE • Demo values" : (page == .therapy ? "CPAP CSV • Daily" : (TestSession.navigation ? "FAKE • Synthetic daily" : "Apple Health • Daily"))).font(.caption.bold()).foregroundStyle((demo || TestSession.navigation) ? Color.orange : .mint)
                 Text(name).font(.title2.bold()).metricHover(origin(name))
                 Text(origin(name,days:[day])).font(.caption).foregroundStyle(.secondary)
                 Text((map[day]?.formatted(.number.precision(.fractionLength(2))) ?? "—") + " " + unit).font(.title.monospacedDigit()).foregroundStyle(.cyan)
@@ -201,8 +205,8 @@ struct HealthTerminal: View {
         ScrollView {
             VStack(alignment:.leading,spacing:16) {
                 HStack {
-                    Label(demo ? "FAKE • RANDOM TEST DATA" : (page == .therapy ? "CPAP  /  DAILY CSV" : "APPLE HEALTH  /  LOCAL STORE"),systemImage:demo ? "exclamationmark.triangle" : "lock.fill")
-                        .foregroundStyle(demo ? Color.orange : .mint)
+                    Label(demo ? "FAKE • RANDOM TEST DATA" : (page == .therapy ? "CPAP  /  DAILY CSV" : (TestSession.navigation ? "FAKE  /  SYNTHETIC SESSION" : "APPLE HEALTH  /  LOCAL STORE")),systemImage:(demo || TestSession.navigation) ? "exclamationmark.triangle" : "lock.fill")
+                        .foregroundStyle((demo || TestSession.navigation) ? Color.orange : .mint)
                         .accessibilityIdentifier("source-" + page.rawValue)
                     Spacer()
                     if page != .ecg {
@@ -393,6 +397,7 @@ struct HealthTerminal: View {
         let maps = names.map(values)
         let days = Set(maps.flatMap { $0.keys }).sorted(by:>)
         return VStack(alignment:.leading,spacing:10) {
+            if let zone = snapshot.dayZone { Text("Local days • " + zone).font(.caption) }
             Text(demo ? "FAKE  /  Generated examples" : "Daily records  /  Select a row to inspect").font(.headline)
             Grid(horizontalSpacing:16,verticalSpacing:6) {
                 GridRow {

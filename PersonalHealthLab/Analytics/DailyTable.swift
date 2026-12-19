@@ -21,7 +21,7 @@ nonisolated enum DailyTable {
             if text.hasSuffix(".") { text.removeLast() }
             return decimal == "." ? text : text.replacingOccurrences(of: ".", with: decimal)
         }
-        let header = ["Date"] + names.map { name in
+        let header = [snapshot.dayZone.map { "Date (" + $0 + ")" } ?? "Date"] + names.map { name in
             HealthSnapshot.units[name].map { "\(name) (\($0))" } ?? name
         }
         var lines = [header.map(cell).joined(separator: separator)]
