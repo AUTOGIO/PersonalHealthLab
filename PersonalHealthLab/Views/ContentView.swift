@@ -35,7 +35,7 @@ struct ContentView: View {
                     GeometryReader { geo in
                         Image("DashboardLogo").resizable().scaledToFit()
                             .frame(width:geo.size.width,height:geo.size.height)
-                            .opacity(0.065)
+                            .opacity(appState.workspace == .space ? 0.015 : 0.065)
                     }.allowsHitTesting(false).accessibilityHidden(true)
                 }
                 .navigationTitle(appState.workspace.title)

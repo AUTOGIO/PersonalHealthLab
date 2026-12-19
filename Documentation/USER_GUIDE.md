@@ -82,7 +82,18 @@ Example folder layout
 
 **Sleep & Recovery, Cardio & HRV, Respiratory, Training & Recovery.** Compare the time series with a scatter plot or surface, then check the dated rows below. The dashboard uses daily means for many metrics, totals exercise minutes and merges overlapping sleep intervals. Sleep is grouped by local noon-to-noon periods. Manual heart charts can show individual observations instead.
 
-**3D Explorer.** Choose X, Y and Z. Start with **Points** to see the input samples. Drag to rotate, change **Zoom**, then compare **Wireframe** and **Surface**. Use **Reset** to return to the default camera. Axes are rescaled independently. The colored sheet estimates intermediate heights, including areas with few samples.
+### 3D Explorer
+
+Try **Sleep** on X, **HRV** on Y and **Resting HR** on Z. Start with **Points**. One white square is a date with all three values. A day missing even one axis drops out of this comparison. The individual charts can still show it. In a **FAKE** session all points and summaries are simulated.
+
+1. **Read the coordinates.** X and Y locate a day on the floor. Z is height. Follow the tick marks and the vertical color scale for units and limits. A tall peak may span only a few beats per minute. Each axis stretches independently. A constant metric sits in the middle of its axis.
+2. **Change perspective.** Top looks down on X and Y. Front compares X with Z. Side compares Y with Z. Isometric shows all three. Drag to rotate and use Zoom for detail. An axis pointing directly at you disappears. Rotate if points overlap.
+3. **Inspect a day.** Hover over a square for its date and values. Click to pin the orange point and date. Follow the same day in the inspector, daily charts, hourly map and records. **Play** steps through matched dates every 0.75 seconds. **Pause** holds the current day. Play again after the last day to restart.
+4. **Check the evidence.** Surface and Wireframe use an inverse-distance estimate bounded by the observed Z range. Fading indicates distance from the nearest sample. **Density** adds a violet 12 × 12 grid on the floor. Brighter cells contain more matched days. Use Top for the clearest view. Neither cue measures statistical confidence.
+5. **Compare with history.** **Baseline** marks the mean of available Z observations in the 28 calendar days before the last matched date. It uses Z alone, including observations outside the selected range. If unavailable or outside the displayed range, the label explains why no plane appears.
+6. **Explain this graph** calculates ranges and means locally for the current axes and period. With at least four matches it subtracts the first half’s mean from the last half’s mean, omitting the middle day for odd counts. A positive difference means the later group averaged higher. It does not imply a steady trend or establish cause.
+
+**Reset** restores the initial camera and Surface mode, stops playback and hides both overlays. It leaves your data and axis choices intact. On a Mac without Metal the fallback chart shows points only.
 
 **Correlation Matrix.** Select a cell to compare two series. The number n counts dates with both measurements. Pearson r summarizes linear association from −1 to +1. It requires at least three paired dates and variation in both series. A dash is not a zero. Correlation does not establish cause.
 

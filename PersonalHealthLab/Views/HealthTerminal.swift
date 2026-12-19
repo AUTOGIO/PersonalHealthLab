@@ -446,6 +446,9 @@ struct HealthTerminal: View {
                 Canvas { context,size in
                     let w = size.width/Double(count), h = size.height/24
                     for (i,date) in keys.enumerated() {
+                        if page == .space, let cursor, Self.formatter.string(from:cursor) == date {
+                            context.stroke(Path(CGRect(x:Double(i)*w,y:0,width:w,height:size.height)),with:.color(.orange),lineWidth:2)
+                        }
                         for j in 0..<24 {
                             let code = date + String(format:" %02d",j)
                             let cell = CGRect(x:Double(i)*w,y:Double(j)*h,width:max(1,w-0.7),height:h-0.4)
@@ -591,17 +594,27 @@ struct HealthTerminal: View {
             Text((demo ? "FAKE  /  " : "") + "3D  •  \(days.count) matched days").font(.headline.monospaced()).metricHover(inputs(keys,days))
             HStack {
                 ForEach(0..<3,id:\.self) { i in
-                    let v = [x,y,z][i].values
+                    let series = [x,y,z][i]
+                    let v = days.compactMap { series[$0] }
                     Text(["X","Y","Z"][i] + " " + keys[i] + " " + (v.min() ?? 0).formatted(.number.precision(.fractionLength(1))) + "–" + (v.max() ?? 0).formatted(.number.precision(.fractionLength(1))))
                 }
             }.font(.caption).foregroundStyle(.secondary).metricHover(inputs(keys,days))
             ChartGuide("Each point is one shared day. Height shows " + keys[2] + " (" + (HealthSnapshot.units[keys[2]] ?? "") + "). Switch to Points to see only observations.")
             if days.isEmpty { ContentUnavailableView("No shared dates",systemImage:"cube") }
             else if SurfaceGPU.shared != nil {
+                if page == .space {
+                    let base = HealthStatistics.baseline(values(keys[2],all:true),before:days.last!)
+                    let data = ExplorerData(names:keys,days:days,samples:days.map { SIMD3(Float(x[$0]!),Float(y[$0]!),Float(z[$0]!)) },
+                                            baseline:base?.mean,fake:demo || TestSession.navigation)
+                    ExplorerPlot(data:data,selected:cursor.flatMap { days.firstIndex(of:Calendar.current.startOfDay(for:$0)) },
+                                 pick:{ cursor = days[$0] })
+                        .id(keys)
+                } else {
                 SurfacePanel(provenance:inputs(keys,days),samples:days.map { SIMD3(Float(x[$0]!),Float(y[$0]!),Float(z[$0]!)) },
                              selected:cursor.flatMap { day in days.firstIndex { Calendar.current.isDate($0,inSameDayAs:day) } },
                              pick:{ cursor = days[$0] })
-                if let cursor, days.contains(cursor) {
+                }
+                if let cursor = cursor.map({ Calendar.current.startOfDay(for:$0) }), days.contains(cursor) {
                     Text(Self.formatter.string(from:cursor) + " • " + keys.map { name in
                         name + " " + (values(name)[cursor]?.formatted(.number.precision(.fractionLength(0...2))) ?? "—") + " " + (HealthSnapshot.units[name] ?? "")
                     }.joined(separator:" · ")).font(.caption.monospacedDigit())

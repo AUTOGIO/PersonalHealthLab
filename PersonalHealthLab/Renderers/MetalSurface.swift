@@ -155,7 +155,7 @@ final class SurfaceCanvas: MTKView {
     }
 }
 
-private struct MetalPlot:NSViewRepresentable {
+struct MetalPlot:NSViewRepresentable {
     let samples:[SIMD3<Float>]
     let selected:Int?
     let camera:SIMD4<Float>
