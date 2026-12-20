@@ -1,0 +1,47 @@
+#!/bin/zsh
+# Build the latest PersonalHealthLab from this checkout, install it in
+# ~/Applications when it changed, then open it with Scripts/launch-app.
+# Used by the one-click "Health Lab Launcher" app (Scripts/install-launcher).
+# On a failed build the installed copy stays as it was and this exits 1
+# with the compiler errors on stderr.
+set -u
+
+SCRIPTS=${0:A:h}
+REPO=${SCRIPTS:h}
+INSTALLED="$HOME/Applications/PersonalHealthLab.app"
+DERIVED="$HOME/Library/Developer/PersonalHealthLab/LauncherDerivedData"
+LOG_DIR="$HOME/Library/Logs/PersonalHealthLab"
+LOG="$LOG_DIR/launcher-build.log"
+BUILT="$DERIVED/Build/Products/Debug/PersonalHealthLab.app"
+
+mkdir -p "$LOG_DIR"
+
+/usr/bin/xcodebuild \
+    -project "$REPO/PersonalHealthLab.xcodeproj" \
+    -scheme PersonalHealthLab \
+    -destination 'platform=macOS,arch=arm64' \
+    -derivedDataPath "$DERIVED" \
+    build >"$LOG" 2>&1
+if [[ $? -ne 0 || ! -d "$BUILT" ]]; then
+    { /usr/bin/grep -E 'error:|BUILD FAILED' "$LOG" | /usr/bin/sort -u | /usr/bin/head -12
+      echo "Full log: $LOG"; } >&2
+    exit 1
+fi
+
+# Install only when the build differs from the installed copy.
+if [[ ! -d "$INSTALLED" ]] || ! /usr/bin/diff -rq "$BUILT" "$INSTALLED" >/dev/null 2>&1; then
+    BUNDLE_ID=$(/usr/bin/defaults read "$BUILT/Contents/Info" CFBundleIdentifier)
+    # Quit a running copy so the new build is the one that opens.
+    /usr/bin/osascript -e "if application id \"$BUNDLE_ID\" is running then tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1
+    for _ in {1..20}; do
+        /usr/bin/pgrep -qf "$INSTALLED/Contents/MacOS/" || break
+        sleep 0.5
+    done
+    STAGE=$(/usr/bin/mktemp -d "$HOME/Applications/.PHL-launcher.XXXXXX")
+    /usr/bin/ditto "$BUILT" "$STAGE/PersonalHealthLab.app" || { echo "Could not copy the new build." >&2; exit 1; }
+    [[ -d "$INSTALLED" ]] && /bin/mv "$INSTALLED" "$STAGE/previous.app"
+    /bin/mv "$STAGE/PersonalHealthLab.app" "$INSTALLED"
+    /bin/rm -rf "$STAGE"
+fi
+
+exec "$SCRIPTS/launch-app"
