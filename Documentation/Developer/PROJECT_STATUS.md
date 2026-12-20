@@ -1,16 +1,18 @@
 # Project status
 
-Track A review, 2026-12-19. History of Phases 0 and 1: [Archive/PROJECT_HISTORY.md](../Archive/PROJECT_HISTORY.md).
+Dashboard review, 2026-12-20. History of Phases 0 and 1: [Archive/PROJECT_HISTORY.md](../Archive/PROJECT_HISTORY.md). Track A visual checks from 2026-12-19 remain below.
 
 ## Current state
 
 - Phases 1 and 2 are complete. Parts of Phases 4, 5, 6 and 9 are built: Accelerate statistics, the Health Terminal, Blood Tests and Lab Biomarkers, the Metal surface and 3D Explorer. Phase 3 (AirMini entry and OCR) is not started.
 - One data pipeline. A connected export folder and Data Ingestion both go through `AppleHealthXMLImporter` into one SwiftData store. The Terminal reads the store through `Analytics/StoreSnapshot`. ECG CSVs are read into memory only.
+- `StoreSnapshot` builds a daily series for every stored observation type. Curated series keep their existing rules: most points are daily sample means, Exercise is summed, and overlapping asleep intervals are merged by local noon-to-noon sleep day. Other stored types use `MetricCatalog` daily rules, including largest-source totals for steps and energy. Series units live on `HealthSnapshot.seriesUnits`.
+- Named dashboards keep their primary charts and add a **More series** block for the matching extra types. Overview can pick any stored series. Correlation pair pickers and 3D axis pickers can use any snapshot series. The correlation matrix and terrain stay on HRV, Sleep, Pulse, SpO₂, REM and Exercise.
 - Sleep is split at local noon and stages are reconciled in `Analytics/ReviewMath`, with a Conflict series for disagreeing stages.
 - Descriptive statistics (summary, Pearson r on shared days, the 28-day baseline) live in `Analytics/HealthStatistics` on Accelerate, with known-answer tests.
 - CPAP shows imported nightly CSV values, or labeled examples until a CSV is imported. An optional local myAir study is read from `myair-study.json`.
-- **Copy daily table for Excel** in the status menu copies one row per day and one column per metric to the clipboard as tab-separated text. It goes to the clipboard because the sandbox keeps user-selected files read-only.
-- macOS arm64 build passed. PersonalHealthLabTests passed 73 Swift Testing tests across 11 suites and 2 XCTest benchmarks. DashboardNavigationTests passed both navigation and evidence checks in an interactive Mac session. If XCTest times out enabling automation, unlock the Mac, respond to the macOS automation prompt and rerun the suite with a single runner.
+- **Copy daily table for Excel** in the status menu copies one row per day and one column per metric to the clipboard as tab-separated text. It goes to the clipboard because the sandbox keeps user-selected files read-only. The table includes every snapshot series.
+- macOS arm64 test run on 2026-12-20 passed. PersonalHealthLabTests passed 89 Swift Testing tests across 14 suites and 2 XCTest benchmarks (91 tests total). DashboardNavigationTests last passed both navigation and evidence checks in the 2026-12-19 interactive Mac session. If XCTest times out enabling automation, unlock the Mac, respond to the macOS automation prompt and rerun the suite with a single runner.
 
 ## Track A — MVP gate pending owner review
 
@@ -21,7 +23,7 @@ Track A review, 2026-12-19. History of Phases 0 and 1: [Archive/PROJECT_HISTORY.
 
 ### Track A visual checks
 
-Xcode Metal API Validation exposed a crash when the marker pass supplied a nil depth state. The pass now always draws markers without writing depth. The validated synthetic run displayed faded corners and visible observations. Coverage showed 67% for 20 of 30 days, with America/Fortaleza as the local zone. Both DashboardNavigationTests passed in Xcode, including switching through Wireframe, Points and Surface. The macOS build, 73 Swift Testing cases and two XCTest cases passed.
+Xcode Metal API Validation exposed a crash when the marker pass supplied a nil depth state. The pass now always draws markers without writing depth. The validated synthetic run displayed faded corners and visible observations. Coverage showed 67% for 20 of 30 days, with America/Fortaleza as the local zone. Both DashboardNavigationTests passed in Xcode, including switching through Wireframe, Points and Surface. The 2026-12-19 macOS build, 73 Swift Testing cases and two XCTest cases passed.
 
 On macOS, the synthetic run showed rounded coverage and the same zone in the inspector and daily records. After relaunch, the isolated test database and preferences displayed the saved lab result, interval and calendar note. Finder exposed the temporary store through **Reveal Store Folder**. The Metal framebuffer showed faded edges, distinct Surface, Wireframe and Points modes, white markers and a selected orange marker. The numerical clamp and therapy model round-trip are covered by unit tests.
 
