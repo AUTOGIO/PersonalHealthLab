@@ -106,9 +106,15 @@ private struct BiomarkerCard:View {
                 }
                 if !series.fake {
                     DisclosureGroup("Lab reference interval • selected result") {
-                        let key = "range|\(series.id.analyte)|\(series.id.unit)|\(focus.date.timeIntervalSince1970)"
+                        let key = ReviewText.interval(series.id.analyte,series.id.unit,focus.date)
                         LocalText(key:key,prompt:"Copy the interval from the report (\(series.id.unit))").id(key)
                     }
+                }
+                GraphExplanation(series.title,fake:series.fake) {
+                    let guide = series.fake ? "Dates and demo indices are simulated. They have no medical units." : "Each mark is one saved result for this component and unit. Read collection dates from left to right."
+                    return guide + (bars ? " Compare bar heights." : " Lines connect visits. Intermediate dates have no measured value.") +
+                        "\n\n" + GraphReading.stats(samples.map(\.value),series.id.unit) +
+                        "\n\nSelected • " + focus.date.formatted(date:.abbreviated,time:.omitted) + " • " + GraphReading.number(focus.value) + " " + series.id.unit
                 }
                 ChartGuide(series.fake ? "Example index only. Dates and values are simulated." : series.title + " by collection date in " + series.id.unit + ". Each mark is a saved result. Lines connect visits.")
                 Chart {

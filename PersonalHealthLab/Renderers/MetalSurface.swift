@@ -12,20 +12,25 @@ nonisolated enum SurfaceFit {
             return q
         }
     }
-    static func mesh(_ samples:[SIMD3<Float>], resolution n:Int = 48) -> [SIMD4<Float>] {
+    // n counts cells. The default has 48 × 48 vertices including both endpoints.
+    // Mesh w is nearest XY distance squared (0...2). Negative tags identify
+    // the axes (-1), observed points (-2) and selected points (-3).
+    static func mesh(_ samples:[SIMD3<Float>], resolution n:Int = 47) -> [SIMD4<Float>] {
         guard samples.count >= 3, n > 0 else { return [] }
         var grid = [SIMD4<Float>]()
         for j in 0...n {
             for i in 0...n {
                 let x = Float(i)/Float(n), y = Float(j)/Float(n)
-                var sum:Float = 0, weight:Float = 0
+                var sum:Float = 0, weight:Float = 0, nearest = Float.infinity
                 for p in samples {
                     let dx = p.x-x, dy = p.y-y
-                    let w = 1/(0.006 + dx*dx + dy*dy)
+                    let d2 = dx*dx + dy*dy
+                    nearest = min(nearest,d2)
+                    let w = 1/(0.006 + d2)
                     sum += w*w*p.z
                     weight += w*w
                 }
-                grid.append(SIMD4(x,y,sum/weight,0))
+                grid.append(SIMD4(x,y,min(1,max(0,sum/weight)),nearest))
             }
         }
         var triangles = [SIMD4<Float>]()
@@ -46,6 +51,7 @@ nonisolated enum SurfaceFit {
     let queue:MTLCommandQueue
     let pipeline:MTLRenderPipelineState
     let depth:MTLDepthStencilState
+    let markerDepth:MTLDepthStencilState
     init() throws {
         guard let gpu = MTLCreateSystemDefaultDevice(), let commands = gpu.makeCommandQueue() else { throw CocoaError(.featureUnsupported) }
         device = gpu
@@ -64,7 +70,7 @@ nonisolated enum SurfaceFit {
             V out;
             out.pos = float4(screen*float2(c.w,1)*c.z,0.5+0.48*(b*cos(c.y)-h*sin(c.y)),1);
             out.uv = s;
-            out.radius = s.w > 1.5 ? 14 : 6;
+            out.radius = s.w < -2.5 ? 14 : 6;
             return out;
         }
         fragment float4 shade(V in [[stage_in]], constant float4 &accent [[buffer(0)]]) {
@@ -74,12 +80,14 @@ nonisolated enum SurfaceFit {
             float3 hot = float3(1,0.63,0.16);
             float3 color = mix(mix(cold,mid,smoothstep(0.0,0.6,t)),hot,smoothstep(0.56,1.0,t));
             if(accent.w > 0.5) color = mix(accent.xyz * (0.18 + 0.82*t),float3(1),0.45*t*t*t);
+            if(in.uv.w < -1.5) return float4(in.uv.w < -2.5 ? float3(1,0.5,0.02) : float3(0.92,1,1),1);
             if(in.uv.w < -0.1) return float4(0.12,0.22,0.26,1);
-            if(in.uv.w > 0.5) return float4(in.uv.w > 1.5 ? float3(1,0.5,0.02) : float3(0.92,1,1),1);
+            float sparse = smoothstep(0.15*0.15,0.35*0.35,in.uv.w);
             float2 uv = in.uv.xy * 24;
             float2 line = abs(fract(uv+0.5)-0.5)/max(fwidth(uv),float2(0.001));
             float mesh = 1-smoothstep(0.1,0.95,min(line.x,line.y));
-            return float4(color*(0.54+0.42*mesh)+0.12*mesh,1);
+            float3 lit = color*(0.54+0.42*mesh)+0.12*mesh;
+            return float4(mix(lit,float3(0.055,0.07,0.085),0.90*sparse),1);
         }
         """,options:nil)
         let descriptor = MTLRenderPipelineDescriptor()
@@ -93,6 +101,11 @@ nonisolated enum SurfaceFit {
         z.isDepthWriteEnabled = true
         guard let d = gpu.makeDepthStencilState(descriptor:z) else { throw CocoaError(.featureUnsupported) }
         depth = d
+        // Draw observations over the fitted surface without modifying its depth buffer.
+        z.depthCompareFunction = .always
+        z.isDepthWriteEnabled = false
+        guard let markers = gpu.makeDepthStencilState(descriptor:z) else { throw CocoaError(.featureUnsupported) }
+        markerDepth = markers
     }
 }
 
@@ -132,7 +145,7 @@ final class SurfaceCanvas: MTKView {
             encoder.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:count)
         }
         if !points.isEmpty, let p = device?.makeBuffer(bytes:points,length:points.count*16) {
-            encoder.setDepthStencilState(nil)
+            encoder.setDepthStencilState(gpu.markerDepth)
             encoder.setVertexBuffer(p,offset:0,index:0)
             encoder.drawPrimitives(type:.point,vertexStart:0,vertexCount:points.count)
         }
@@ -142,7 +155,7 @@ final class SurfaceCanvas: MTKView {
     }
 }
 
-private struct MetalPlot:NSViewRepresentable {
+struct MetalPlot:NSViewRepresentable {
     let samples:[SIMD3<Float>]
     let selected:Int?
     let camera:SIMD4<Float>
@@ -163,7 +176,7 @@ private struct MetalPlot:NSViewRepresentable {
             view.count = mesh.count
             view.buffer = mesh.isEmpty ? nil : view.device?.makeBuffer(bytes:mesh,length:mesh.count*16)
         }
-        view.points = samples.enumerated().map { SIMD4($0.element,$0.offset == selected ? 2 : 1) }
+        view.points = samples.enumerated().map { SIMD4($0.element,$0.offset == selected ? -3 : -2) }
         view.accent = SIMD4(theme.rgb,theme == .ocean ? 0 : 1)
         view.clearColor = theme == .piano ? MTLClearColorMake(0,0,0,1) : MTLClearColorMake(0.014,0.032,0.048,1)
         view.camera = camera
@@ -195,7 +208,7 @@ struct SurfacePanel:View {
                 }.pickerStyle(.segmented)
                 Button("Reset") { yaw = 0.68; tilt = 0.52; zoom = 1.30; mode = 0 }
             }
-            ChartGuide("White points are inputs. The mesh estimates values between them and beyond the sampled area. Brighter peaks show higher Z. Drag to rotate.")
+            ChartGuide("White points are inputs. The mesh estimates values between them and beyond the sampled area. Faded regions have fewer nearby samples. Drag to rotate.")
             MetalPlot(samples:SurfaceFit.normalize(samples),selected:selected,
                       camera:SIMD4(Float(yaw+translation.width/125),Float(tilt+translation.height/125),Float(zoom),1),theme:theme,mode:mode)
                 .frame(height:280)

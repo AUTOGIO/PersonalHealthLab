@@ -102,6 +102,14 @@ nonisolated enum ExportFolder {
     func start() {
         stop()
         guard let container else { return }
+        if TestSession.isolated {
+            let graphTest = TestSession.navigation && ProcessInfo.processInfo.environment["PHL_GRAPH_TEST"] == "1"
+            let traces = graphTest ? ["FAKE waveform":(0..<3072).map { sin(Double($0)/50)*100 }] : [:]
+            snapshot = try? StoreSnapshot.build(container:container,timeZone:.current,ecgs:traces)
+            status = "FAKE • Temporary session"
+            revision += 1
+            return
+        }
         if folder == nil, let bookmark = UserDefaults.standard.data(forKey: key) {
             var stale = false
             folder = try? URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale)
@@ -134,7 +142,7 @@ nonisolated enum ExportFolder {
                     }
                     try Task.checkCancellation()
                     let count = try ModelContext(container).fetchCount(FetchDescriptor<HealthObservation>())
-                    if count != storeCount {
+                    if count != storeCount || (snapshot != nil && snapshot?.dayZone != TimeZone.current.identifier) {
                         let traces = ecgs
                         let zone = TimeZone.current
                         snapshot = try await Task.detached(priority: .utility) {

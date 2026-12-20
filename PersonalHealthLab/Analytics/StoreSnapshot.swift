@@ -5,6 +5,11 @@ import Foundation
 import SwiftData
 
 nonisolated enum StoreSnapshot {
+    static func coveragePercent(observed:Int, days:Int) -> Int {
+        guard days > 0 else { return 0 }
+        return Int((100 * Double(observed) / Double(days)).rounded())
+    }
+
     /// Registry metric ID → the series name the Health Terminal shows.
     static let seriesNames: [String: String] = [
         "heartRate": "Pulse",
@@ -131,7 +136,7 @@ nonisolated enum StoreSnapshot {
         }
         return HealthSnapshot(
             series: series,
-            ecgs: ecgs,
+            ecgs: ecgs, dayZone: timeZone.identifier,
             origins: origins, rejectedUnits: rejected,
             hourlyPulse: pulse.mapValues { $0.reduce(0, +) / Double($0.count) },
             sleepStages: stages.compactMapValues { row in row.max { $0.value < $1.value }?.key }
