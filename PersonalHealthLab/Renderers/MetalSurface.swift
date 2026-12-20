@@ -47,6 +47,10 @@ nonisolated enum SurfaceFit {
 
 @MainActor final class SurfaceGPU {
     static let shared = try? SurfaceGPU()
+    /// 4× MSAA. The target displays are 1x (non-Retina), where the axis lines, mesh edges and
+    /// point markers alias visibly without it. Apple GPUs resolve MSAA in tile memory, so the
+    /// cost is small; the multisample and depth attachments are memoryless.
+    static let sampleCount = 4
     let device:MTLDevice
     let queue:MTLCommandQueue
     let pipeline:MTLRenderPipelineState
@@ -95,6 +99,7 @@ nonisolated enum SurfaceFit {
         descriptor.fragmentFunction = lib.makeFunction(name:"shade")
         descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
         descriptor.depthAttachmentPixelFormat = .depth32Float
+        descriptor.rasterSampleCount = Self.sampleCount
         pipeline = try gpu.makeRenderPipelineState(descriptor:descriptor)
         let z = MTLDepthStencilDescriptor()
         z.depthCompareFunction = .lessEqual
@@ -122,7 +127,15 @@ final class SurfaceCanvas: MTKView {
     var samples = [SIMD3<Float>]()
     var buffer:MTLBuffer?
     var count = 0
-    var points = [SIMD4<Float>]()
+    /// Observed and selected markers. The GPU copy is rebuilt only when the markers change,
+    /// not on every frame.
+    var points = [SIMD4<Float>]() {
+        didSet {
+            guard points != oldValue else { return }
+            pointBuffer = points.isEmpty ? nil : device?.makeBuffer(bytes:points,length:points.count*16)
+        }
+    }
+    private(set) var pointBuffer:MTLBuffer?
     var camera = SIMD4<Float>(0.7,0.54,1.4,1)
     var wire = false
     var visible = true
@@ -144,7 +157,7 @@ final class SurfaceCanvas: MTKView {
             encoder.setVertexBuffer(buffer,offset:0,index:0)
             encoder.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:count)
         }
-        if !points.isEmpty, let p = device?.makeBuffer(bytes:points,length:points.count*16) {
+        if !points.isEmpty, let p = pointBuffer {
             encoder.setDepthStencilState(gpu.markerDepth)
             encoder.setVertexBuffer(p,offset:0,index:0)
             encoder.drawPrimitives(type:.point,vertexStart:0,vertexCount:points.count)
@@ -164,25 +177,38 @@ struct MetalPlot:NSViewRepresentable {
     func makeNSView(context:Context) -> SurfaceCanvas {
         let view = SurfaceCanvas(frame:.zero,device:SurfaceGPU.shared?.device)
         view.depthStencilPixelFormat = .depth32Float
+        view.sampleCount = SurfaceGPU.sampleCount
+        // Depth is cleared and discarded every pass, so it never needs to leave tile memory.
+        view.depthStencilStorageMode = .memoryless
         view.clearColor = MTLClearColorMake(0.014,0.032,0.048,1)
         view.isPaused = true
         view.enableSetNeedsDisplay = true
         return view
     }
+    // SwiftUI calls this for any change in the parent, including hover in the Explorer.
+    // Redraw only when something the GPU draws has changed, so pointer movement over the
+    // plot does not repaint the Metal layer at the display's refresh rate.
     func updateNSView(_ view:SurfaceCanvas,context:Context) {
+        var dirty = false
         if view.samples != samples {
             view.samples = samples
             let mesh = SurfaceFit.mesh(samples)
             view.count = mesh.count
             view.buffer = mesh.isEmpty ? nil : view.device?.makeBuffer(bytes:mesh,length:mesh.count*16)
+            dirty = true
         }
-        view.points = samples.enumerated().map { SIMD4($0.element,$0.offset == selected ? -3 : -2) }
-        view.accent = SIMD4(theme.rgb,theme == .ocean ? 0 : 1)
-        view.clearColor = theme == .piano ? MTLClearColorMake(0,0,0,1) : MTLClearColorMake(0.014,0.032,0.048,1)
-        view.camera = camera
-        view.wire = mode == 1
-        view.visible = mode != 2
-        view.needsDisplay = true
+        let points = samples.enumerated().map { SIMD4($0.element,$0.offset == selected ? -3 : -2) }
+        if view.points != points { view.points = points; dirty = true }
+        let accent = SIMD4(theme.rgb,theme == .ocean ? 0 : 1)
+        if view.accent != accent { view.accent = accent; dirty = true }
+        let clear = theme == .piano ? MTLClearColorMake(0,0,0,1) : MTLClearColorMake(0.014,0.032,0.048,1)
+        if view.clearColor.red != clear.red || view.clearColor.green != clear.green || view.clearColor.blue != clear.blue {
+            view.clearColor = clear; dirty = true
+        }
+        if view.camera != camera { view.camera = camera; dirty = true }
+        if view.wire != (mode == 1) { view.wire = mode == 1; dirty = true }
+        if view.visible != (mode != 2) { view.visible = mode != 2; dirty = true }
+        if dirty { view.needsDisplay = true }
     }
 }
 
