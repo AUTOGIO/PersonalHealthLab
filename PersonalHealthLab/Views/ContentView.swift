@@ -1,5 +1,6 @@
 // Layer: Views — macOS shell. Toolbar and sidebar use the system chrome. Analytical panes stay opaque.
 
+import AppKit
 import SwiftData
 import UniformTypeIdentifiers
 import SwiftUI
@@ -34,7 +35,7 @@ struct ContentView: View {
                     GeometryReader { geo in
                         Image("DashboardLogo").resizable().scaledToFit()
                             .frame(width:geo.size.width,height:geo.size.height)
-                            .opacity(0.065)
+                            .opacity(appState.workspace == .space ? 0.015 : 0.065)
                     }.allowsHitTesting(false).accessibilityHidden(true)
                 }
                 .navigationTitle(appState.workspace.title)
@@ -82,6 +83,14 @@ struct ContentView: View {
                     Button("Connect personal_health_data folder…") { feed.picking = true }
                     Button("Start empty test session…") { testing = true }
                     Button("Refresh now") { feed.start() }
+                    Button("Copy daily table for Excel") {
+                        // Tab-separated text pastes into Excel columns. The sandbox keeps
+                        // user-selected files read-only, so the export goes to the clipboard.
+                        guard let snapshot = feed.snapshot else { return }
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(DailyTable.make(snapshot, decimal: Locale.current.decimalSeparator ?? "."), forType: .string)
+                    }
+                    .disabled(feed.snapshot == nil)
                     if feed.folder != nil { Button("Disconnect folder") { feed.disconnect() } }
                 }
                 if appState.workspace == .overview {
@@ -93,7 +102,7 @@ struct ContentView: View {
             if case .success(let url) = result { feed.connect(url) }
         }
         .onOpenURL { url in
-            if url.isFileURL && url.lastPathComponent == "personal_health_data" {
+            if !TestSession.isolated, url.isFileURL && url.lastPathComponent == "personal_health_data" {
                 feed.connect(url)
             }
         }
@@ -132,6 +141,14 @@ struct ContentView: View {
             MetricLibraryView()
         case .settings:
             Form {
+                Section("Local database") {
+                    Text("Quit the app before copying the store folder. Include the database and all companion files.")
+                    Button("Reveal Store Folder") {
+                        if let store = modelContext.container.configurations.first?.url {
+                            NSWorkspace.shared.activateFileViewerSelecting([store])
+                        }
+                    }.disabled(modelContext.container.configurations.first?.isStoredInMemoryOnly != false)
+                }
                 Section("Dashboard text size") {
                     Stepper("\(textPercent)%",value:$textPercent,in:80...150,step:10)
                     Button("Reset to 100%") { textPercent = 100 }

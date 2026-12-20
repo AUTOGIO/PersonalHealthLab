@@ -55,7 +55,7 @@ struct ImportSandbox: View {
     private func reset() {
         inspecting = false
         session = AppState()
-        container = try? HealthLabStore.makeContainer(inMemory:true)
+        container = try? TestSession.make()
         failed = container == nil
     }
 }

@@ -23,7 +23,7 @@ Open a recorded dashboard and choose **Data quality & analysis**. Start with cov
 
 ## Data quality
 
-**Coverage** counts dates present per metric divided by the number of calendar days from the later of the window start and the earliest snapshot date through the latest date, inclusive. Calendar coverage does not measure recording duration within each day. The displayed percentage is truncated to a whole percent. Previews are excluded.
+**Coverage** counts dates present per metric divided by the number of calendar days from the later of the window start and the earliest snapshot date through the latest date, inclusive. Calendar coverage does not measure recording duration within each day. The displayed percentage rounds to the nearest whole percent, with halfway values rounded up. For example, 2 of 3 days displays 67% and 1 of 8 displays 13%. Previews are excluded.
 
 **Sleep** uses local noon boundaries. Duplicate asleep intervals count once. Specific stages take precedence over generic asleep. Concurrent different specific stages go to Conflict. A reported awake interval cannot by itself establish which conflicting device is correct. The chart describes recorded sleep only.
 

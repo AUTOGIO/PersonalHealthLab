@@ -55,6 +55,9 @@ private struct LinkedTrends: View {
             if let sample {
                 Text(sample.date.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                GraphExplanation(series.displayName,fake:series.sourceInfo == MetricOrigin.simulated) {
+                    "Read time across and \(series.displayName) vertically. Drag to link the nearest observations.\n\n" + GraphReading.stats(series.points.map(\.value),series.unit) + "\n\n" + series.sourceInfo
+                }
                 ChartGuide("Read time from left to right. Drag to compare the closest samples on the two traces.")
                 Chart {
                     LinePlot(series.points, x: .value("Time", \.date), y: .value(series.displayName, \.value))
@@ -129,6 +132,12 @@ struct SleepRecoveryScatterViewport: View, Viewport {
             Text("X \(scatter.xLabel) (\(scatter.xUnit)) · Y \(scatter.yLabel) (\(scatter.yUnit)) · Z \(scatter.zLabel) (\(scatter.zUnit))")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
+            GraphExplanation(scatter.title,fake:!appState.usingImportedData) {
+                let x = GraphReading.stats(scatter.points.map(\.x),scatter.xUnit)
+                let y = GraphReading.stats(scatter.points.map(\.y),scatter.yUnit)
+                let z = GraphReading.stats(scatter.points.map(\.z),scatter.zUnit)
+                return "One point per night. Rotate to separate overlapping observations. No fitted mesh.\n\nX • \(scatter.xLabel) • \(x)\nY • \(scatter.yLabel) • \(y)\nZ • \(scatter.zLabel) • \(z)"
+            }
             ChartGuide("Each point represents a night. Rotate to compare the three labeled measurements from different angles.")
             Chart3D(scatter.points) { point in
                 PointMark(

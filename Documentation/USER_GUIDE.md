@@ -18,7 +18,7 @@ Think of a bookshelf, a summary card and a separate lab notebook. The bookshelf 
 | --- | --- |
 | Original exports | Your files stay in the selected folder. The dashboard reads them without editing them. |
 | Local store | The SwiftData database. Connected exports and manual imports both land here. ECG samples are reread from the folder at launch. |
-| Data Ingestion | Manual imports and batch history persist in a separate SwiftData database on this Mac. |
+| Data Ingestion | Manual imports and batch history persist in the same local store as connected exports. |
 | Preferences | Dashboard magnification and the read-only folder bookmark normally survive relaunch. macOS can require you to reconnect a moved folder. |
 | Temporary session | The in-memory database is discarded on Start over, Done or quit. The selected XML file remains on disk. |
 | Viewing state | Expect the date range, cursor, camera position and selected workspace to reset. Random examples may change after relaunch. |
@@ -78,11 +78,45 @@ Example folder layout
 > A metric can be stored without being charted. Sleeping wrist temperature is a useful example: the manual importer recognizes it, but the Terminal does not plot it.
 
 ## 05 / Read the graphs like an experiment
+
+### Explain this graph
+
+Click **Explain this graph** beside a plot. The app describes that plot using the current selection and computes its summary locally. Scroll inside the popover for longer explanations. Click **Done** to close it. The toolbar information button controls the short inline hints independently.
+
+**Try this experiment.** In Sleep & Recovery, choose **30D**. Open the explanation for Sleep, then the one for Sleep × HRV. If sleep has 20 dates and only 14 also have HRV, the scatter plot uses 14 pairs. The two sleep averages can differ because they describe different sets of dates. Switch to **7D** and reopen each explanation to check the counts.
+
+| Graph | What to check in the explanation |
+|---|---|
+| Daily lines, bars and paired trends | Read each metric in its own unit. Compare the selected date with the observed range. A missing value differs from a recorded zero. The dashed seven-day line does not add observations to the summary. |
+| Hourly pulse and sleep stages | Read hours down the column. Pulse colors and sleep-stage stripes encode different information. The number of stripes is an hourly count, not time asleep. |
+| Daily intensity and coverage | Compare color within a row. Coverage counts dates with a value. A full bar does not imply continuous recording. |
+| Scatter plots, matrix and terrain | Check the shared count alongside Pearson r. Select a matrix cell before opening the matrix explanation. The terrain includes mirrored cells and self-comparisons. Only the cells represent calculated pairings. |
+| Data quality & analysis | Change the Y offset or omit a date and reopen the comparison. The explanation distinguishes all eligible pairs from those remaining. |
+| 3D surfaces | Check all three axis units and the dates shared by all three series. Compare the mesh with **Points** to see where estimates extend beyond observations. |
+| CPAP and myAir | Distinguish nightly measurements from score components. Use **Include FAKE nights** to test gaps. The myAir summary excludes generated nights even when an orange point is selected. A wholly synthetic session remains FAKE. |
+| ECG Studio | The trace summarizes the visible voltage window. The 3D plot takes every eighth sample. The aligned overlay uses candidates from the full recording, so its count need not change when you zoom. |
+| Blood Tests and Lab Biomarkers | Check the component, unit and collection date. A line joining visits gives no measurement between visits. FAKE demo indices have no medical units. |
+
+The explanations use descriptive statistics. A pattern across dates does not establish cause. No graph data is sent to a remote service.
+
+### Dashboard walkthrough
+
 **Overview Terminal.** Drag across the heart lines to compare values on a selected day. The CPAP card reads daily CSV data when present and labels examples otherwise. In the hourly map, each column is a date and each row is a local hour. Color shows average pulse. The lower stripe marks the sleep stage with the most recorded time in that hour. Blank space means missing data.
 
 **Sleep & Recovery, Cardio & HRV, Respiratory, Training & Recovery.** Compare the time series with a scatter plot or surface, then check the dated rows below. The dashboard uses daily means for many metrics, totals exercise minutes and merges overlapping sleep intervals. Sleep is grouped by local noon-to-noon periods. Manual heart charts can show individual observations instead.
 
-**3D Explorer.** Choose X, Y and Z. Start with **Points** to see the input samples. Drag to rotate, change **Zoom**, then compare **Wireframe** and **Surface**. Use **Reset** to return to the default camera. Axes are rescaled independently. The colored sheet estimates intermediate heights, including areas with few samples.
+### 3D Explorer
+
+Try **Sleep** on X, **HRV** on Y and **Resting HR** on Z. Start with **Points**. One white square is a date with all three values. A day missing even one axis drops out of this comparison. The individual charts can still show it. In a **FAKE** session all points and summaries are simulated.
+
+1. **Read the coordinates.** X and Y locate a day on the floor. Z is height. Follow the tick marks and the vertical color scale for units and limits. A tall peak may span only a few beats per minute. Each axis stretches independently. A constant metric sits in the middle of its axis.
+2. **Change perspective.** Top looks down on X and Y. Front compares X with Z. Side compares Y with Z. Isometric shows all three. Drag to rotate and use Zoom for detail. An axis pointing directly at you disappears. Rotate if points overlap.
+3. **Inspect a day.** Hover over a square for its date and values. Click to pin the orange point and date. Follow the same day in the inspector, daily charts, hourly map and records. **Play** steps through matched dates every 0.75 seconds. **Pause** holds the current day. Play again after the last day to restart.
+4. **Check the evidence.** Surface and Wireframe use an inverse-distance estimate bounded by the observed Z range. Fading indicates distance from the nearest sample. **Density** adds a violet 12 × 12 grid on the floor. Brighter cells contain more matched days. Use Top for the clearest view. Neither cue measures statistical confidence.
+5. **Compare with history.** **Baseline** marks the mean of available Z observations in the 28 calendar days before the last matched date. It uses Z alone, including observations outside the selected range. If unavailable or outside the displayed range, the label explains why no plane appears.
+6. **Explain this graph** calculates ranges and means locally for the current axes and period. With at least four matches it subtracts the first half’s mean from the last half’s mean, omitting the middle day for odd counts. A positive difference means the later group averaged higher. It does not imply a steady trend or establish cause.
+
+**Reset** restores the initial camera and Surface mode, stops playback and hides both overlays. It leaves your data and axis choices intact. On a Mac without Metal the fallback chart shows points only.
 
 **Correlation Matrix.** Select a cell to compare two series. The number n counts dates with both measurements. Pearson r summarizes linear association from −1 to +1. It requires at least three paired dates and variation in both series. A dash is not a zero. Correlation does not establish cause.
 
@@ -156,6 +190,8 @@ A request tells a lab what to measure. A report tells you what it measured. The 
 | A FAKE chart appears | Select ALL and check recorded dates. A fake preview is excluded from real summaries. Import a daily CSV to replace the CPAP demo. Lab Biomarkers switches to saved results after entry. |
 | Imported but no new point | Check Dup, Unsupported and Invalid. Check the time range: it ends at the last recorded day. |
 | Controls seem crowded | Click the percentage to restore 100%, expand the window or use Settings. Keyboard shortcuts are ⌘−, ⌘= and ⌘0. |
+
+**Copy the daily table to Excel.** Open the toolbar status menu and choose **Copy daily table for Excel**, then paste into an empty sheet. Each row is a date and each column is a metric with its unit. An empty cell means no observation, not zero. Decimals use your Mac's number format. The copy is one-way and changes nothing in the app. It goes to the clipboard because the app cannot write files you choose.
 
 **For developers.** DashboardRefresh.swift scans the folder and calls AppleHealthXMLImporter. Analytics/StoreSnapshot.swift turns the store into daily series. HealthTerminal.swift controls chart selection and units. AppleHealthTypeMap.swift and MetricRegistry.swift list the supported types. The manual database uses SwiftData with CloudKit disabled.
 

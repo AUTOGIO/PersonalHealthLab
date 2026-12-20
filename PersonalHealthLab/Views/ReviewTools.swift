@@ -45,7 +45,7 @@ struct EvidencePanel: View {
                     }
                     RawDay(day:day,name:raw)
                 } else {
-                    LocalText(key:"note-"+LocalDay.key(day),prompt:"Exercise, medication, travel or context")
+                    LocalText(key:ReviewText.note(day),prompt:"Exercise, medication, travel or context")
                         .id(day)
                 }
             }
@@ -66,7 +66,10 @@ struct EvidencePanel: View {
                         HStack {
                             Text(name)
                             Spacer()
-                            Text("\(n)/\(count) · \(Int((100 * Double(n) / Double(count)).rounded()))%").monospacedDigit()
+                            Text("\(n)/\(count) · \(StoreSnapshot.coveragePercent(observed:n,days:count))%").monospacedDigit()
+                        }
+                        GraphExplanation(name + " coverage") {
+                            "\(n) of \(count) calendar days have a value for \(name) • \(StoreSnapshot.coveragePercent(observed:n,days:count))% rounded to the nearest whole percent. The remaining \(count-n) days lack a value. This bar counts days, not samples or hours. Preview values are excluded."
                         }
                         ProgressView(value:Double(n)/Double(count))
                     }.padding(8)
@@ -103,6 +106,10 @@ struct EvidencePanel: View {
                 ForEach(pairs.map(\.0),id:\.self) { d in Text(d.formatted(date:.abbreviated,time:.omitted)).tag(Optional(d)) }
             }
             Text("Remaining   r \(number(adjusted))    n \(kept.count)    Δr \(number(adjusted.flatMap { a in r.map { a-$0 } }))")
+            GraphExplanation(first + " × " + second) {
+                "Each dot compares \(first) on one date with \(second) at offset \(lag) days. Positive offsets look forward. Both dates must fall in the window.\n\nAll • " + GraphReading.correlation(r,pairs.count) +
+                    (excluded.map { "\n\nOmitting " + $0.formatted(date:.abbreviated,time:.omitted) + " • " + GraphReading.correlation(adjusted,kept.count) } ?? "")
+            }
             Chart(kept,id:\.0) { p in
                 PointMark(x:.value(first,p.1),y:.value(second,p.2)).foregroundStyle(.mint)
             }.chartXAxisLabel(first).chartYAxisLabel(second).frame(height:210)
@@ -141,15 +148,16 @@ struct LocalText:View {
     let prompt:String
     @State private var draft = ""
     @State private var status = ""
-    @AppStorage("review-text-v1") private var storage = Data()
+    @AppStorage(ReviewText.storageKey) private var storage = Data()
     var body: some View {
-        let records = (try? JSONDecoder().decode([String:String].self,from:storage)) ?? [:]
+        let records = ReviewText.read(storage)
         HStack {
             TextField(prompt,text:$draft)
             Button("Save") {
-                var next = records
-                next[key] = draft.isEmpty ? nil : draft
-                if let data = try? JSONEncoder().encode(next) { storage = data; status = draft.isEmpty ? "Removed" : "Saved" }
+                do {
+                    storage = try ReviewText.updated(storage,key:key,text:draft)
+                    status = draft.isEmpty ? "Removed" : "Saved"
+                } catch { status = "Could not save. Existing entries preserved." }
             }
             Text(status)
         }.onAppear { draft = records[key] ?? "" }.onChange(of:draft) { status = "" }
@@ -162,6 +170,9 @@ struct PeakOverlay:View {
     var body:some View {
         let peaks = ReviewMath.peaks(samples)
         Text("\(peaks.count) candidate peaks • ±250 ms • approximate R alignment. Motion or other deflections can be selected. Inspect the original trace.")
+        GraphExplanation("Aligned candidate peaks") {
+            "\(peaks.count) candidates from \(GraphReading.number(Double(samples.count)/512)) seconds of recording. Each trace spans 250 ms on either side of a candidate. Orange marks zero time. Compare voltage in µV at matching offsets. Motion can also produce candidates."
+        }
         Chart {
             ForEach(peaks,id:\.self) { peak in
                 ForEach(Array(stride(from:-128,through:128,by:4)),id:\.self) { offset in

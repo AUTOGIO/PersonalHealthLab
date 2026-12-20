@@ -20,7 +20,7 @@ The palette choices are Ocean, Yellow, Red, Piano Black and Green. Piano Black p
 
 ## 2. Measurement and aggregation contract
 
-The terminal reads a dated snapshot. For stored numeric samples, the Mac's local calendar assigns each start time to a day. The arithmetic mean is the sum of finite values divided by their count. Exercise minutes are summed. A sample mean weights each record equally, so densely sampled hours can dominate. Changing time zone may move a reading across a day boundary.
+The terminal reads a dated snapshot. The inspector, daily records and exported Date header show the identifier of the time zone used to build it. The refresh loop rebuilds the snapshot when this identifier changes, even if the observation count stays constant. For stored numeric samples, the Mac's local calendar assigns each start time to a day. The arithmetic mean is the sum of finite values divided by their count. Exercise minutes are summed. A sample mean weights each record equally, so densely sampled hours can dominate. Changing time zone may move a reading across a day boundary.
 
 | Workspace | Measurements | Interpretation |
 |---|---|---|
@@ -64,9 +64,11 @@ On the correlation terrain, X and Y are ordered metric indices and Z is r. Only 
 Overview and Sleep use sleep hours, HRV and resting rate. Respiratory uses SpO₂, breaths/min and disturbances. The Explorer lets the user choose axes. Only dates present on all three axes contribute to a daily cloud. A scatter may therefore have more dates than the neighboring surface. The header ranges describe the individual series. The renderer normalizes the matched subset independently on each axis.
 
 1. For each coordinate, compute (value − minimum) / (maximum − minimum). A constant coordinate is placed at 0.5.
-2. On a default 48 × 48 grid, compute each sample's squared horizontal distance d² = Δx² + Δy².
-3. Assign weight w = 1 / (0.006 + d²)². Grid height is Σ(w × z) / Σw.
+2. On a default grid of 48 × 48 vertices (47 × 47 cells), compute each sample's squared horizontal distance d² = Δx² + Δy².
+3. Assign weight w = 1 / (0.006 + d²)². Clamp Σ(w × z) / Σw to [0, 1] in normalized Z. A constant axis remains centered at 0.5.
 4. Construct triangles, project through the camera, and draw the sample markers. Surface and Wireframe share the same computed heights. Points hides the fitted mesh.
+
+Each vertex stores the smallest d² among its inputs. Metal interpolates this quantity across triangles. Surface and Wireframe fade toward dark gray using smoothstep from 0.15² to 0.35² in normalized XY space. At the outer threshold 90% of the shaded color is replaced. This indicates distance to the nearest sample. It does not measure statistical confidence or detect the convex hull. White and orange sample markers and the axis grid bypass the fade.
 
 The regularizing constant keeps weights finite. Even at a sample coordinate the estimate can differ from the sample. Multiple heights at the same horizontal position are blended. The rectangular grid extends into sparsely observed regions and beyond the convex hull. A smooth peak can be supported by one point. Grid construction costs approximately 2,304 × N weight evaluations for N inputs. Camera changes reuse the mesh when the normalized samples are unchanged.
 

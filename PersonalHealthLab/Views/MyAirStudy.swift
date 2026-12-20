@@ -9,6 +9,10 @@ struct StudyNight: Decodable, Identifiable {
     var recorded: Bool { day == anchor }
 
     static func load() -> [StudyNight] {
+        if TestSession.isolated {
+            return [StudyNight(day:"2001-01-01",anchor:"2001-01-01",values:[240,2,8,2,40,15,4,4,63]),
+                    StudyNight(day:"2001-01-02",anchor:"2001-01-01",values:[250,2,8,2,41,15,4,4,64])]
+        }
         let url = URL.applicationSupportDirectory.appending(path:"myair-study.json")
         guard let data = try? Data(contentsOf:url),
               let nights = try? JSONDecoder().decode([Self].self,from:data),
@@ -56,6 +60,16 @@ struct MyAirStudy: View {
                                     Spacer()
                                     Text((night.recorded ? "myAir " : "FAKE ") + night.display(metric))
                                         .foregroundStyle(night.recorded ? Color.mint : Color.orange)
+                                }
+                                GraphExplanation(titles[metric]) {
+                                    let unit = ["decimal hours","events/h","cmH₂O","cycles","points","points","points","points","points"][metric]
+                                    let measurements = recorded.map { $0.values[metric] / (metric == 0 ? 60 : 1) }
+                                    let guide = metric == 0 ? "Usage height is decimal hours. The card shows hours and minutes." : metric < 4 ? "Height shows the nightly measurement." : "Height is a score out of the maximum in the title, separate from the measurement."
+                                    let extras = rows.count-recorded.count
+                                    return guide + " Nights run left to right in display order. Mint diamonds mark source nights.\n\nSource nights only • " +
+                                        GraphReading.stats(measurements,unit) +
+                                        (extras > 0 ? "\n\(extras) orange FAKE nights are excluded from the summary." : "") +
+                                        "\n\nSelected • \(night.day) • " + (night.recorded ? "Source " : "FAKE ") + night.display(metric)
                                 }
                                 graph(rows,metric,focus)
                             }.padding().background(.quaternary,in:RoundedRectangle(cornerRadius:12))
