@@ -78,6 +78,29 @@ Example folder layout
 > A metric can be stored without being charted. Sleeping wrist temperature is a useful example: the manual importer recognizes it, but the Terminal does not plot it.
 
 ## 05 / Read the graphs like an experiment
+
+### Explain this graph
+
+Click **Explain this graph** beside a plot. The app describes that plot using the current selection and computes its summary locally. Scroll inside the popover for longer explanations. Click **Done** to close it. The toolbar information button controls the short inline hints independently.
+
+**Try this experiment.** In Sleep & Recovery, choose **30D**. Open the explanation for Sleep, then the one for Sleep × HRV. If sleep has 20 dates and only 14 also have HRV, the scatter plot uses 14 pairs. The two sleep averages can differ because they describe different sets of dates. Switch to **7D** and reopen each explanation to check the counts.
+
+| Graph | What to check in the explanation |
+|---|---|
+| Daily lines, bars and paired trends | Read each metric in its own unit. Compare the selected date with the observed range. A missing value differs from a recorded zero. The dashed seven-day line does not add observations to the summary. |
+| Hourly pulse and sleep stages | Read hours down the column. Pulse colors and sleep-stage stripes encode different information. The number of stripes is an hourly count, not time asleep. |
+| Daily intensity and coverage | Compare color within a row. Coverage counts dates with a value. A full bar does not imply continuous recording. |
+| Scatter plots, matrix and terrain | Check the shared count alongside Pearson r. Select a matrix cell before opening the matrix explanation. The terrain includes mirrored cells and self-comparisons. Only the cells represent calculated pairings. |
+| Data quality & analysis | Change the Y offset or omit a date and reopen the comparison. The explanation distinguishes all eligible pairs from those remaining. |
+| 3D surfaces | Check all three axis units and the dates shared by all three series. Compare the mesh with **Points** to see where estimates extend beyond observations. |
+| CPAP and myAir | Distinguish nightly measurements from score components. Use **Include FAKE nights** to test gaps. The myAir summary excludes generated nights even when an orange point is selected. A wholly synthetic session remains FAKE. |
+| ECG Studio | The trace summarizes the visible voltage window. The 3D plot takes every eighth sample. The aligned overlay uses candidates from the full recording, so its count need not change when you zoom. |
+| Blood Tests and Lab Biomarkers | Check the component, unit and collection date. A line joining visits gives no measurement between visits. FAKE demo indices have no medical units. |
+
+The explanations use descriptive statistics. A pattern across dates does not establish cause. No graph data is sent to a remote service.
+
+### Dashboard walkthrough
+
 **Overview Terminal.** Drag across the heart lines to compare values on a selected day. The CPAP card reads daily CSV data when present and labels examples otherwise. In the hourly map, each column is a date and each row is a local hour. Color shows average pulse. The lower stripe marks the sleep stage with the most recorded time in that hour. Blank space means missing data.
 
 **Sleep & Recovery, Cardio & HRV, Respiratory, Training & Recovery.** Compare the time series with a scatter plot or surface, then check the dated rows below. The dashboard uses daily means for many metrics, totals exercise minutes and merges overlapping sleep intervals. Sleep is grouped by local noon-to-noon periods. Manual heart charts can show individual observations instead.

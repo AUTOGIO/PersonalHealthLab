@@ -103,7 +103,9 @@ nonisolated enum ExportFolder {
         stop()
         guard let container else { return }
         if TestSession.isolated {
-            snapshot = try? StoreSnapshot.build(container:container,timeZone:.current)
+            let graphTest = TestSession.navigation && ProcessInfo.processInfo.environment["PHL_GRAPH_TEST"] == "1"
+            let traces = graphTest ? ["FAKE waveform":(0..<3072).map { sin(Double($0)/50)*100 }] : [:]
+            snapshot = try? StoreSnapshot.build(container:container,timeZone:.current,ecgs:traces)
             status = "FAKE • Temporary session"
             revision += 1
             return

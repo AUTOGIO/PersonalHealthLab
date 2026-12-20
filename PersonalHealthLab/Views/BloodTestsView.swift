@@ -163,6 +163,11 @@ struct BloodTestsView:View {
             Picker("Trend",selection:Binding(get:{ active },set:{ series = $0; cursor = nil })) {
                 ForEach(groups,id:\.self) { Text($0).tag($0) }
             }
+            GraphExplanation(active) {
+                let numeric = points.compactMap(\.value)
+                return "Read collection dates across and the saved result vertically. Each dot is a result. Lines connect visits and do not fill missing dates.\n\n" +
+                    GraphReading.stats(numeric,points.first?.unit ?? "")
+            }
             ChartGuide("Collection date runs left to right. Height is the saved value for the selected component and unit.")
             Chart(points) { r in
                 if let v = r.value {

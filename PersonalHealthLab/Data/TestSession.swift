@@ -35,6 +35,12 @@ import SwiftData
             }
             insert("sleepAnalysis",0,"",sleep:true)
         }
+        if navigation && ProcessInfo.processInfo.environment["PHL_GRAPH_TEST"] == "1" {
+            for i in 1...3 {
+                context.insert(LabResult(analyte:"00000001|FAKE sample",value:Double(i),unit:"demo",
+                    collectedAt:Date(timeIntervalSince1970:Double(i)*86400),dataStatus:.unverifiedEntry))
+            }
+        }
         try context.save()
         return container
     }

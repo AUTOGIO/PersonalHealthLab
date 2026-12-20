@@ -61,6 +61,16 @@ struct MyAirStudy: View {
                                     Text((night.recorded ? "myAir " : "FAKE ") + night.display(metric))
                                         .foregroundStyle(night.recorded ? Color.mint : Color.orange)
                                 }
+                                GraphExplanation(titles[metric]) {
+                                    let unit = ["decimal hours","events/h","cmH₂O","cycles","points","points","points","points","points"][metric]
+                                    let measurements = recorded.map { $0.values[metric] / (metric == 0 ? 60 : 1) }
+                                    let guide = metric == 0 ? "Usage height is decimal hours. The card shows hours and minutes." : metric < 4 ? "Height shows the nightly measurement." : "Height is a score out of the maximum in the title, separate from the measurement."
+                                    let extras = rows.count-recorded.count
+                                    return guide + " Nights run left to right in display order. Mint diamonds mark source nights.\n\nSource nights only • " +
+                                        GraphReading.stats(measurements,unit) +
+                                        (extras > 0 ? "\n\(extras) orange FAKE nights are excluded from the summary." : "") +
+                                        "\n\nSelected • \(night.day) • " + (night.recorded ? "Source " : "FAKE ") + night.display(metric)
+                                }
                                 graph(rows,metric,focus)
                             }.padding().background(.quaternary,in:RoundedRectangle(cornerRadius:12))
                         }
