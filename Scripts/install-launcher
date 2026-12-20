@@ -1,0 +1,32 @@
+#!/bin/zsh
+# Make the one-click "Health Lab Launcher.app" in ~/Applications.
+# Double-clicking it runs Scripts/build-and-launch from this checkout:
+# build the latest source, install it when it changed, and open it.
+# Run this again if the checkout moves.
+set -eu
+
+SCRIPTS=${0:A:h}
+TARGET="$HOME/Applications/Health Lab Launcher.app"
+SOURCE=$(/usr/bin/mktemp -t phl-launcher).applescript
+
+/bin/cat >"$SOURCE" <<EOF
+on run
+	set buildScript to "$SCRIPTS/build-and-launch"
+	display notification "Building the latest version. This can take a minute." with title "Personal Health Lab"
+	try
+		do shell script "/bin/zsh " & quoted form of buildScript
+	on error errorText
+		set choice to button returned of (display dialog "The build failed, so Personal Health Lab was not updated." & return & return & errorText with title "Personal Health Lab" buttons {"Show Log", "Open Previous Version", "Close"} default button "Close" with icon caution)
+		if choice is "Show Log" then
+			do shell script "/usr/bin/open -R " & quoted form of (POSIX path of (path to library folder from user domain) & "Logs/PersonalHealthLab/launcher-build.log")
+		else if choice is "Open Previous Version" then
+			do shell script "/bin/zsh " & quoted form of "$SCRIPTS/launch-app"
+		end if
+	end try
+end run
+EOF
+
+/bin/rm -rf "$TARGET"
+/usr/bin/osacompile -o "$TARGET" "$SOURCE"
+/bin/rm -f "$SOURCE"
+echo "Installed $TARGET"

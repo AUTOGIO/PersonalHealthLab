@@ -1,6 +1,8 @@
 # Personal Health Lab
 A practical user guide for the local macOS app
 
+> **Open the latest version in one click.** Double-click **Health Lab Launcher** in your home folder's Applications folder, or keep it in the Dock. It builds the current source, replaces `~/Applications/PersonalHealthLab.app` only when the build changed, and opens it. A failed build shows a dialog and leaves the installed app as it was. To make or remake the launcher, run `Scripts/install-launcher`.
+
 ## 01 / Your first five minutes
 **Start with one question.** Did the app receive my latest measurements? Open **Overview Terminal**, leave **Terminal** on, select **30D**, and look at the **Through** date. Compare it with the date of the latest supported measurement in your export. The folder name alone cannot answer this question.
 
