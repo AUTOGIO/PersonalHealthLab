@@ -33,6 +33,13 @@ struct PlaceholderWorkspace: View {
 
 struct OverviewWorkspace: View {
     @Environment(AppState.self) private var appState
+    @State private var width: CGFloat = 0
+
+    /// One column per card when the pane is wide enough. An adaptive grid on a 21:9 display
+    /// makes four 430 pt columns for two cards and leaves half the pane empty.
+    static func columnCount(width: CGFloat, cards: Int, minimum: CGFloat = 430, spacing: CGFloat = 14) -> Int {
+        max(1, min(cards, Int((width + spacing) / (minimum + spacing))))
+    }
 
     var body: some View {
         AnalyticalSurface {
@@ -49,7 +56,9 @@ struct OverviewWorkspace: View {
                                 .foregroundStyle(.orange)
                         }
                         .font(.caption.monospaced())
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 430), spacing: 14)], alignment: .leading, spacing: 14) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .topLeading),
+                                                 count: Self.columnCount(width: width, cards: ViewportRegistry.entries.count)),
+                                  alignment: .leading, spacing: 14) {
                             ForEach(ViewportRegistry.entries) { entry in
                                 VStack(alignment: .leading, spacing: 12) {
                                     Text(entry.title).font(.headline)
@@ -69,6 +78,7 @@ struct OverviewWorkspace: View {
                         }
                     }
                     .padding(2)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 }
                 .scrollContentBackground(.hidden)
             case .airMini:
