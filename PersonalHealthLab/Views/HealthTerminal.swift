@@ -2,6 +2,12 @@ import SwiftUI
 import Charts
 import Accelerate
 
+/// Header fields of an Apple Watch ECG CSV. The classification is the Watch's own label, shown as written.
+nonisolated struct ECGDetails: Codable, Sendable, Equatable {
+    var classification: String
+    var symptoms: String
+}
+
 nonisolated struct HealthSnapshot: Codable, Sendable {
     let series: [String:[String:Double]]
     let ecgs: [String:[Double]]
@@ -10,6 +16,8 @@ nonisolated struct HealthSnapshot: Codable, Sendable {
     var rejectedUnits:Int? = nil
     var hourlyPulse:[String:Double]? = nil
     var sleepStages:[String:String]? = nil
+    /// ECG key → the Watch's own label and logged symptoms, from the CSV header.
+    var ecgDetails:[String:ECGDetails]? = nil
     static let examples: [String:[Double]] = {
         let ranges = ["AHI": 1.0...9, "Usage": 3.0...9, "Leak": 1.0...25, "Pressure": 5.0...15,
                       "Glucose": 75.0...125, "Ferritin": 40.0...150, "LDL": 70.0...145, "HbA1c": 4.0...7]
@@ -714,8 +722,41 @@ private struct PlotCard: ViewModifier {
     }
 }
 
+/// Counts of the Watch's own ECG labels and the selected recording's label. Descriptive only.
+struct ECGLabelSummary: View {
+    let details: [String:ECGDetails]
+    let selected: ECGDetails?
+    nonisolated static func counts(_ details:[String:ECGDetails]) -> [(label:String,count:Int)] {
+        Dictionary(grouping:details.values) { $0.classification.isEmpty ? "No label" : $0.classification }
+            .map { ($0.key,$0.value.count) }
+            .sorted { $0.count != $1.count ? $0.count > $1.count : $0.label < $1.label }
+    }
+    static func tint(_ label:String) -> Color { label.isEmpty ? .secondary : .primary }
+    var body: some View {
+        VStack(alignment:.leading,spacing:6) {
+            HStack(spacing:14) {
+                Text("Apple Watch labels").font(.headline)
+                ForEach(Self.counts(details),id:\.label) { item in
+                    Text("\(item.count) \(item.label)").foregroundStyle(Self.tint(item.label)).monospacedDigit()
+                }
+            }
+            if let selected {
+                Text("This recording • " + (selected.classification.isEmpty ? "No label" : selected.classification)
+                     + (selected.symptoms.isEmpty ? " • No symptoms logged" : " • Symptoms: " + selected.symptoms))
+                    .foregroundStyle(Self.tint(selected.classification))
+            }
+            Text("Labels are written by the Apple Watch ECG app and shown unchanged. This app does not classify or interpret ECGs.")
+                .font(.caption).foregroundStyle(.secondary)
+        }.accessibilityIdentifier("ecg-labels")
+    }
+}
+
 private struct ECGPanel: View {
     @AppStorage("plotTheme") private var theme = PlotTheme.ocean
+    private func label(_ key:String) -> String {
+        guard let text = snapshot.ecgDetails?[key]?.classification, !text.isEmpty else { return "" }
+        return "  •  " + text
+    }
 
     let snapshot: HealthSnapshot
     @State private var index = 0
@@ -734,8 +775,11 @@ private struct ECGPanel: View {
             let last = min(samples.count,first+Int(seconds*512))
             VStack(alignment:.leading,spacing:16) {
                 Picker("Lead I  /  \(keys.count) ECGs",selection:$index) {
-                    ForEach(keys.indices,id:\.self) { Text(keys[$0]).tag($0) }
+                    ForEach(keys.indices,id:\.self) { Text(keys[$0] + label(keys[$0])).tag($0) }
                 }.onChange(of:index) { offset = 0; time = nil }
+                if let details = snapshot.ecgDetails, !details.isEmpty {
+                    ECGLabelSummary(details:details, selected:details[keys[index]])
+                }
                 Text("512 Hz  •  µV  /  Drag to inspect voltage").metricHover("Source: Apple Health Lead I ECG CSV. The surface uses every eighth voltage sample.")
                 GraphExplanation("Lead I voltage") {
                     "Time runs left to right at 512 samples per second. Height is voltage. Drag to read a sample.\n\nWindow starts at " + GraphReading.number(Double(first)/512) + " s • " + GraphReading.stats(Array(samples[first..<last]),"µV")
@@ -773,6 +817,8 @@ private struct ECGPanel: View {
                         HStack {
                             Image(systemName:i == index ? "waveform.circle.fill" : "waveform.circle")
                             Text(keys[i])
+                            Text(snapshot.ecgDetails?[keys[i]]?.classification ?? "")
+                                .foregroundStyle(ECGLabelSummary.tint(snapshot.ecgDetails?[keys[i]]?.classification ?? ""))
                             Spacer()
                             Text((Double(snapshot.ecgs[keys[i]]?.count ?? 0)/512).formatted(.number.precision(.fractionLength(1))) + " s")
                         }.contentShape(Rectangle())

@@ -17,6 +17,7 @@ nonisolated enum Workspace: String, CaseIterable, Identifiable, Hashable, Sendab
     case labs
     case space
     case ingestion
+    case alldata
     case library
     case settings
 
@@ -36,6 +37,7 @@ nonisolated enum Workspace: String, CaseIterable, Identifiable, Hashable, Sendab
         case .labs: "Lab Biomarkers"
         case .space: "3D Explorer"
         case .ingestion: "Data Ingestion"
+        case .alldata: "All Health Data"
         case .library: "Metric Library"
         case .settings: "Settings"
         }
@@ -55,6 +57,7 @@ nonisolated enum Workspace: String, CaseIterable, Identifiable, Hashable, Sendab
         case .labs: "testtube.2"
         case .space: "cube"
         case .ingestion: "square.and.arrow.down"
+        case .alldata: "tablecells"
         case .library: "books.vertical"
         case .settings: "gearshape"
         }

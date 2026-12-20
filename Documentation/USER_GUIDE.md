@@ -66,16 +66,19 @@ Example folder layout
 
 **Example A — another HRV reading.** The dashboard recognizes the identifier. A new day can create a new point. Another reading on the same day can change its average. Repeated records from overlapping exports are deduplicated.
 
-**Example B — a completely new type.** Suppose the watch adds a new measurement called Example Metric. Its XML identifier may be valid, but the app needs a rule for its unit, meaning and aggregation. Unmapped types are skipped by the dashboard. Manual imports count unrecognized records under **Unsupported**. The original file remains available for a later reimport.
+**Example B — a completely new type.** Suppose the watch adds a new measurement called Example Metric. Every Apple Health record type (identifiers beginning with HKQuantityTypeIdentifier, HKCategoryTypeIdentifier or HKDataType) is imported and listed in **All Health Data** with its record count, date range, a daily chart and the latest records. The dashboard workspaces chart only the curated types below, because each needs a rule for its meaning and aggregation. Records of any other kind are counted under **Unsupported**.
+
+After an app update that adds record types, every export in the connected folder is imported once more. Records already stored are skipped, so nothing is counted twice.
 
 | Current route | Supported examples |
 | --- | --- |
 | Terminal | Pulse, HRV, resting HR, oxygen saturation, respiration, sleep stages, breathing disturbances, exercise minutes, running power, VO₂ max, body mass and blood pressure. |
 | Manual XML import | Heart rate, resting HR, HRV, respiration, oxygen saturation, sleep, VO₂ max, sleeping breathing disturbances and sleeping wrist temperature. |
-| ECG Studio | The supplied Apple Health 512 Hz, µV CSV format, in the electrocardiograms subfolder. |
+| All Health Data | Every Apple Health record type in the store: steps, energy, distance, walking metrics, stand hours, audio exposure and the rest. Totals (steps, energy, distance, time) are summed per source and the largest source is shown, because iPhone and Watch often record the same steps. Other quantities show the daily mean. Category types show entries per day; idle stand hours are not counted. |
+| ECG Studio | The supplied Apple Health 512 Hz, µV CSV format, in the electrocardiograms subfolder. Each recording shows the label the Apple Watch ECG app wrote (for example Sinus Rhythm, High Heart Rate or Inconclusive) and any logged symptoms, with a count of each label. The app shows these labels unchanged and does not classify or interpret ECGs. |
 | Demo only | The CPAP CSV view uses generated examples until you import a CSV. The separate myAir study labels each night by source. Lab Biomarkers labels missing tests with FAKE previews. A missing-range trend can also show an individually labeled fake preview. |
 
-> A metric can be stored without being charted. Sleeping wrist temperature is a useful example: the manual importer recognizes it, but the Terminal does not plot it.
+> A metric can be stored without a dashboard chart. Sleeping wrist temperature is a useful example: the Terminal does not plot it, but All Health Data lists and charts it.
 
 ## 05 / Read the graphs like an experiment
 

@@ -90,7 +90,7 @@ struct TherapyDashboard:View {
 nonisolated final class TypeInventory:NSObject,XMLParserDelegate {
     var counts = [String:Int]()
     func parser(_ parser:XMLParser,didStartElement elementName:String,namespaceURI:String?,qualifiedName:String?,attributes attrs:[String:String]) {
-        if elementName == "Record", let type = attrs["type"], AppleHealthTypeMap.metricID(for:type) == nil {
+        if elementName == "Record", let type = attrs["type"], AppleHealthTypeMap.supportedTypes[type] == nil {
             counts[type + " · " + (attrs["unit"] ?? "no unit"),default:0] += 1
         }
     }
@@ -113,7 +113,7 @@ struct InventoryPanel: View {
     @State private var message = ""
     var body: some View {
         VStack(alignment:.leading) {
-            Button("Inventory unsupported XML types…") { picking = true }.disabled(busy)
+            Button("Inventory types without curated charts…") { picking = true }.disabled(busy)
             Text(message)
             ForEach(counts.keys.sorted { counts[$0,default:0] > counts[$1,default:0] },id:\.self) { key in
                 Text("\(counts[key,default:0])   \(key)").textSelection(.enabled)
@@ -127,7 +127,7 @@ struct InventoryPanel: View {
                 defer { busy = false }
                 do {
                     counts = try await Task.detached { try TypeInventory.read(url) }.value
-                    message = "\(counts.values.reduce(0,+)) unsupported records in this file"
+                    message = "\(counts.values.reduce(0,+)) records in this file have no curated chart. They appear in All Health Data."
                 } catch { message = "Unable to scan this XML." }
             }
         }

@@ -100,8 +100,17 @@ nonisolated enum SyncVerify {
         #expect(AppleHealthTypeMap.metricID(for: "HKQuantityTypeIdentifierAppleSleepingWristTemperature") == "appleSleepingWristTemperature")
     }
 
-    @Test func unsupportedTypeReturnsNil() {
-        #expect(AppleHealthTypeMap.metricID(for: "HKQuantityTypeIdentifierStepCount") == nil)
+    @Test func uncuratedTypesGetDerivedIDs() {
+        #expect(AppleHealthTypeMap.metricID(for: "HKQuantityTypeIdentifierStepCount") == "stepCount")
+        #expect(AppleHealthTypeMap.metricID(for: "HKCategoryTypeIdentifierAppleStandHour") == "appleStandHour")
+        #expect(AppleHealthTypeMap.metricID(for: "HKDataTypeSleepDurationGoal") == "sleepDurationGoal")
+        #expect(AppleHealthTypeMap.supportedTypes["HKQuantityTypeIdentifierStepCount"] == nil)
+    }
+
+    @Test func unknownPrefixesReturnNil() {
+        #expect(AppleHealthTypeMap.metricID(for: "SomethingElse") == nil)
+        #expect(AppleHealthTypeMap.metricID(for: "HKQuantityTypeIdentifier") == nil)
+        #expect(AppleHealthTypeMap.metricID(for: "HKQuantityTypeIdentifierStep Count") == nil)
     }
 
     @Test func sleepIsCategoryType() {
@@ -356,7 +365,7 @@ nonisolated enum SyncVerify {
         #expect(count < totalRecords, "Not all records saved")
     }
 
-    @Test func unsupportedTypesCountedNotStored() async throws {
+    @Test func allHealthKitTypesStoredOthersCounted() async throws {
         let xml = """
         <?xml version="1.0" encoding="UTF-8"?>
         <!-- SYNTHETIC — not real health data -->
@@ -365,12 +374,16 @@ nonisolated enum SyncVerify {
           <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Synthetic" sourceVersion="1" device="Synthetic" unit="count" creationDate="2026-01-01 00:00:00 +0000" startDate="2026-01-01 00:00:00 +0000" endDate="2026-01-01 00:00:00 +0000" value="1000"/>
           <Record type="HKQuantityTypeIdentifierActiveEnergyBurned" sourceName="Synthetic" sourceVersion="1" device="Synthetic" unit="kcal" creationDate="2026-01-01 00:00:00 +0000" startDate="2026-01-01 00:00:00 +0000" endDate="2026-01-01 00:00:00 +0000" value="250"/>
           <Record type="HKQuantityTypeIdentifierHeartRate" sourceName="Synthetic" sourceVersion="1" device="Synthetic" unit="count/min" creationDate="2026-01-01 00:00:00 +0000" startDate="2026-01-01 00:00:00 +0000" endDate="2026-01-01 00:00:00 +0000" value="72"/>
+          <Record type="HKCategoryTypeIdentifierAppleStandHour" sourceName="Synthetic" sourceVersion="1" device="Synthetic" creationDate="2026-01-01 01:00:00 +0000" startDate="2026-01-01 01:00:00 +0000" endDate="2026-01-01 02:00:00 +0000" value="HKCategoryValueAppleStandHourStood"/>
+          <Record type="FAKEVendorType" sourceName="Synthetic" sourceVersion="1" device="Synthetic" unit="count" creationDate="2026-01-01 00:00:00 +0000" startDate="2026-01-01 00:00:00 +0000" endDate="2026-01-01 00:00:00 +0000" value="1"/>
         </HealthData>
         """
         let container = try makeTestContainer()
         let result = try await importXMLWith(xml, container: container)
-        #expect(result.unsupportedCount == 2)
-        #expect(result.recordsImported == 1)
+        #expect(result.unsupportedCount == 1)
+        #expect(result.recordsImported == 4)
+        let stored = try await SyncVerify.observations(container)
+        #expect(Set(stored.map(\.snapshotMetricID)) == ["stepCount", "activeEnergyBurned", "heartRate", "appleStandHour"])
     }
 
     @Test func invalidValueCountedNotStored() async throws {

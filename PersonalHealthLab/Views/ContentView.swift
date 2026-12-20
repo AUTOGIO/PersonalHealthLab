@@ -137,6 +137,8 @@ struct ContentView: View {
             BloodTestsView()
         case .ingestion:
             DataIngestionWorkspace()
+        case .alldata:
+            AllHealthDataView(timeframe: appState.timeframe, revision: feed.revision)
         case .library:
             MetricLibraryView()
         case .settings:
