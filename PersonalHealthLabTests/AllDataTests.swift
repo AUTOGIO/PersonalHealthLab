@@ -56,6 +56,45 @@ struct AllDataTests {
         #expect(MetricCatalog.displayName("heartRate") == MetricRegistry.mvp.definition(id: "heartRate")!.displayName)
     }
 
+    @Test func snapshotIncludesUncuratedStepsUsingLargestSource() {
+        let utc = TimeZone(identifier: "UTC")!
+        let samples = [
+            sample("stepCount", 100, 8),
+            sample("stepCount", 50, 9),
+            sample("stepCount", 120, 8, source: "FAKE Phone"),
+            sample("heartRate", 60, 8),
+        ]
+        let snapshot = StoreSnapshot.build(samples: samples, timeZone: utc)
+        #expect(snapshot?.series["Pulse"]?["2026-01-01"] == 60)
+        #expect(snapshot?.series["Step Count"]?["2026-01-01"] == 150)
+        #expect(snapshot?.unit(for: "Step Count") == "count")
+        #expect(snapshot?.unit(for: "Pulse") == "bpm")
+    }
+
+    @Test func snapshotKeepsCuratedSeriesWhenUncuratedTypesArePresent() {
+        let utc = TimeZone(identifier: "UTC")!
+        let samples = [
+            sample("heartRate", 70, 8),
+            sample("walkingSpeed", 4, 8),
+            sample("walkingSpeed", 6, 9),
+        ]
+        let snapshot = StoreSnapshot.build(samples: samples, timeZone: utc)
+        #expect(snapshot?.series["Pulse"]?["2026-01-01"] == 70)
+        #expect(snapshot?.series["Walking Speed"]?["2026-01-01"] == 5)
+        #expect(Set((snapshot?.series ?? [:]).keys) == Set(["Pulse", "Walking Speed"]))
+    }
+
+    @Test func uncuratedTypesMapToDashboardGroups() {
+        #expect(MetricCatalog.dashboardGroup(for: "stepCount") == .training)
+        #expect(MetricCatalog.dashboardGroup(for: "walkingSpeed") == .cardio)
+        #expect(MetricCatalog.dashboardGroup(for: "appleSleepingWristTemperature") == .sleep)
+        #expect(MetricCatalog.dashboardGroup(for: "headphoneAudioExposure") == .respiratory)
+        #expect(MetricCatalog.dashboardGroup(for: "handwashingEvent") == .overview)
+        #expect(MetricCatalog.dashboardGroup(for: "heartRate") == nil)
+        #expect(MetricCatalog.extraSeriesNames(in: ["Pulse": [:], "Step Count": [:], "Walking Speed": [:]], page: .training) == ["Step Count"])
+        #expect(MetricCatalog.extraSeriesNames(in: ["Pulse": [:], "Step Count": [:], "Walking Speed": [:]], page: .cardio) == ["Walking Speed"])
+    }
+
     @Test func ecgHeaderFieldsAreRead() throws {
         let header = [
             "Name,FAKE Person", "Date of Birth,\"Jan 1, 1990\"", "Recorded Date,2026-01-01 08:00:00 +0000",

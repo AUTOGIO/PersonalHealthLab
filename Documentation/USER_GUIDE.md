@@ -66,19 +66,19 @@ Example folder layout
 
 **Example A — another HRV reading.** The dashboard recognizes the identifier. A new day can create a new point. Another reading on the same day can change its average. Repeated records from overlapping exports are deduplicated.
 
-**Example B — a completely new type.** Suppose the watch adds a new measurement called Example Metric. Every Apple Health record type (identifiers beginning with HKQuantityTypeIdentifier, HKCategoryTypeIdentifier or HKDataType) is imported and listed in **All Health Data** with its record count, date range, a daily chart and the latest records. The dashboard workspaces chart only the curated types below, because each needs a rule for its meaning and aggregation. Records of any other kind are counted under **Unsupported**.
+**Example B — a completely new type.** Suppose the watch adds a new measurement called Example Metric. Every Apple Health record type (identifiers beginning with HKQuantityTypeIdentifier, HKCategoryTypeIdentifier or HKDataType) is imported and listed in **All Health Data** with its record count, date range, a daily chart and the latest records. The Health Terminal also builds a daily series for every stored type. Named dashboards keep their primary charts and add a **More series** block for the matching extra types. Overview, Correlation and 3D Explorer can select any stored series. Records of any other kind are counted under **Unsupported**.
 
 After an app update that adds record types, every export in the connected folder is imported once more. Records already stored are skipped, so nothing is counted twice.
 
 | Current route | Supported examples |
 | --- | --- |
-| Terminal | Pulse, HRV, resting HR, oxygen saturation, respiration, sleep stages, breathing disturbances, exercise minutes, running power, VO₂ max, body mass and blood pressure. |
+| Terminal | Primary charts: Pulse, HRV, resting HR, oxygen saturation, respiration, sleep stages, breathing disturbances, exercise minutes, running power, VO₂ max, body mass and blood pressure. **More series** adds the other stored types on Sleep, Cardio, Respiratory, Training and Overview. Overview can also pick any stored series. Totals such as steps and energy use the same largest-source rule as All Health Data. |
 | Manual XML import | Heart rate, resting HR, HRV, respiration, oxygen saturation, sleep, VO₂ max, sleeping breathing disturbances and sleeping wrist temperature. |
 | All Health Data | Every Apple Health record type in the store: steps, energy, distance, walking metrics, stand hours, audio exposure and the rest. Totals (steps, energy, distance, time) are summed per source and the largest source is shown, because iPhone and Watch often record the same steps. Other quantities show the daily mean. Category types show entries per day; idle stand hours are not counted. |
 | ECG Studio | The supplied Apple Health 512 Hz, µV CSV format, in the electrocardiograms subfolder. Each recording shows the label the Apple Watch ECG app wrote (for example Sinus Rhythm, High Heart Rate or Inconclusive) and any logged symptoms, with a count of each label. The app shows these labels unchanged and does not classify or interpret ECGs. |
 | Demo only | The CPAP CSV view uses generated examples until you import a CSV. The separate myAir study labels each night by source. Lab Biomarkers labels missing tests with FAKE previews. A missing-range trend can also show an individually labeled fake preview. |
 
-> A metric can be stored without a dashboard chart. Sleeping wrist temperature is a useful example: the Terminal does not plot it, but All Health Data lists and charts it.
+> Every stored type is listed in All Health Data and also appears on a Health Terminal dashboard. Sleeping wrist temperature is plotted under **More series** on Sleep & Recovery. A type with no days in the selected range stays hidden on that dashboard.
 
 ## 05 / Read the graphs like an experiment
 
@@ -104,13 +104,13 @@ The explanations use descriptive statistics. A pattern across dates does not est
 
 ### Dashboard walkthrough
 
-**Overview Terminal.** Drag across the heart lines to compare values on a selected day. The CPAP card reads daily CSV data when present and labels examples otherwise. In the hourly map, each column is a date and each row is a local hour. Color shows average pulse. The lower stripe marks the sleep stage with the most recorded time in that hour. Blank space means missing data.
+**Overview Terminal.** Drag across the heart lines to compare values on a selected day. The CPAP card reads daily CSV data when present and labels examples otherwise. In the hourly map, each column is a date and each row is a local hour. Color shows average pulse. The lower stripe marks the sleep stage with the most recorded time in that hour. Blank space means missing data. Use **Any stored series** to chart a type that is not one of the six primary Overview metrics. Types that do not belong to Sleep, Cardio, Respiratory or Training appear under **More series**.
 
-**Sleep & Recovery, Cardio & HRV, Respiratory, Training & Recovery.** Compare the time series with a scatter plot or surface, then check the dated rows below. The dashboard uses daily means for many metrics, totals exercise minutes and merges overlapping sleep intervals. Sleep is grouped by local noon-to-noon periods. Manual heart charts can show individual observations instead.
+**Sleep & Recovery, Cardio & HRV, Respiratory, Training & Recovery.** Compare the time series with a scatter plot or surface, then check the dated rows below. The primary charts stay in place. **More series** adds the other stored types for that page, such as wrist temperature on Sleep, walking metrics on Cardio, audio exposure on Respiratory, and steps or energy on Training. The dashboard uses daily means for many metrics, totals exercise minutes and merges overlapping sleep intervals. Sleep is grouped by local noon-to-noon periods. Cumulative types such as steps use the largest-source daily total. Manual heart charts can show individual observations instead.
 
 ### 3D Explorer
 
-Try **Sleep** on X, **HRV** on Y and **Resting HR** on Z. Start with **Points**. One white square is a date with all three values. A day missing even one axis drops out of this comparison. The individual charts can still show it. In a **FAKE** session all points and summaries are simulated.
+Try **Sleep** on X, **HRV** on Y and **Resting HR** on Z, or choose any other stored series for each axis. Start with **Points**. One white square is a date with all three values. A day missing even one axis drops out of this comparison. The individual charts can still show it. In a **FAKE** session all points and summaries are simulated.
 
 1. **Read the coordinates.** X and Y locate a day on the floor. Z is height. Follow the tick marks and the vertical color scale for units and limits. A tall peak may span only a few beats per minute. Each axis stretches independently. A constant metric sits in the middle of its axis.
 2. **Change perspective.** Top looks down on X and Y. Front compares X with Z. Side compares Y with Z. Isometric shows all three. Drag to rotate and use Zoom for detail. An axis pointing directly at you disappears. Rotate if points overlap.
@@ -121,7 +121,7 @@ Try **Sleep** on X, **HRV** on Y and **Resting HR** on Z. Start with **Points**.
 
 **Reset** restores the initial camera and Surface mode, stops playback and hides both overlays. It leaves your data and axis choices intact. On a Mac without Metal the fallback chart shows points only.
 
-**Correlation Matrix.** Select a cell to compare two series. The number n counts dates with both measurements. Pearson r summarizes linear association from −1 to +1. It requires at least three paired dates and variation in both series. A dash is not a zero. Correlation does not establish cause.
+**Correlation Matrix.** Use the X and Y pickers to compare any two stored series, or select a cell in the six-series matrix (HRV, Sleep, Pulse, SpO₂, REM, Exercise). The number n counts dates with both measurements. Pearson r summarizes linear association from −1 to +1. It requires at least three paired dates and variation in both series. A dash is not a zero. Correlation does not establish cause. The matrix and terrain stay on those six series so the grid remains readable.
 
 **ECG Studio.** Pick a recording, move **Position**, adjust **Window**, and drag the trace to inspect time and voltage. The 3D view stacks one-second strips and uses every eighth sample. Use the 2D trace for individual samples.
 
@@ -194,7 +194,7 @@ A request tells a lab what to measure. A report tells you what it measured. The 
 | Imported but no new point | Check Dup, Unsupported and Invalid. Check the time range: it ends at the last recorded day. |
 | Controls seem crowded | Click the percentage to restore 100%, expand the window or use Settings. Keyboard shortcuts are ⌘−, ⌘= and ⌘0. |
 
-**Copy the daily table to Excel.** Open the toolbar status menu and choose **Copy daily table for Excel**, then paste into an empty sheet. Each row is a date and each column is a metric with its unit. An empty cell means no observation, not zero. Decimals use your Mac's number format. The copy is one-way and changes nothing in the app. It goes to the clipboard because the app cannot write files you choose.
+**Copy the daily table to Excel.** Open the toolbar status menu and choose **Copy daily table for Excel**, then paste into an empty sheet. Each row is a date and each column is a stored series with its unit, including types shown under **More series**. An empty cell means no observation, not zero. Decimals use your Mac's number format. The copy is one-way and changes nothing in the app. It goes to the clipboard because the app cannot write files you choose.
 
 **For developers.** DashboardRefresh.swift scans the folder and calls AppleHealthXMLImporter. Analytics/StoreSnapshot.swift turns the store into daily series. HealthTerminal.swift controls chart selection and units. AppleHealthTypeMap.swift and MetricRegistry.swift list the supported types. The manual database uses SwiftData with CloudKit disabled.
 

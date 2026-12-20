@@ -41,6 +41,63 @@ nonisolated enum MetricCatalog {
         "timeInDaylight", "underwaterDepth",
     ]
 
+    static let sleepExtras: Set<String> = [
+        "appleSleepingWristTemperature", "sleepDurationGoal",
+    ]
+    static let cardioExtras: Set<String> = [
+        "walkingSpeed", "walkingStepLength", "walkingAsymmetryPercentage",
+        "walkingDoubleSupportPercentage", "appleWalkingSteadiness",
+        "stairAscentSpeed", "stairDescentSpeed", "walkingHeartRateAverage",
+        "heartRateRecoveryOneMinute", "sixMinuteWalkTestDistance",
+        "height", "waistCircumference", "hipCircumference",
+        "bodyFatPercentage", "leanBodyMass", "bodyMassIndex",
+    ]
+    static let respiratoryExtras: Set<String> = [
+        "headphoneAudioExposure", "environmentalAudioExposure",
+        "headphoneAudioExposureEvent", "audioExposureEvent",
+        "unsuccessfulBloodOxygenSaturationAnalysisEvent",
+    ]
+    static let trainingExtras: Set<String> = [
+        "stepCount", "activeEnergyBurned", "basalEnergyBurned",
+        "distanceWalkingRunning", "distanceCycling", "appleStandTime",
+        "appleStandHour", "flightsClimbed", "runningSpeed",
+        "physicalEffort", "estimatedWorkoutEffortScore",
+    ]
+
+    /// Dashboard page for a stored type that is not already a primary curated chart.
+    /// Curated Terminal series return nil. Unknown stored types go to Overview.
+    static func dashboardGroup(for metricID: String) -> Workspace? {
+        if StoreSnapshot.seriesNames[metricID] != nil || metricID == "sleepAnalysis" { return nil }
+        if sleepExtras.contains(metricID) { return .sleep }
+        if cardioExtras.contains(metricID) { return .cardio }
+        if respiratoryExtras.contains(metricID) { return .respiratory }
+        if trainingExtras.contains(metricID) { return .training }
+        return .overview
+    }
+
+    /// Display names of extra series present in the snapshot for one dashboard page.
+    static func extraSeriesNames(in series: [String: [String: Double]], page: Workspace) -> [String] {
+        series.keys.filter { name in
+            if let id = metricID(forSeriesName: name) {
+                return dashboardGroup(for: id) == page
+            }
+            return page == .overview && !isPrimarySeriesName(name)
+        }.sorted()
+    }
+
+    static func metricID(forSeriesName name: String) -> String? {
+        if let match = StoreSnapshot.seriesNames.first(where: { $0.value == name }) { return match.key }
+        if ["Sleep", "Deep", "Core", "REM", "Unspecified", "Conflict"].contains(name) { return "sleepAnalysis" }
+        let extras = sleepExtras.union(cardioExtras).union(respiratoryExtras).union(trainingExtras)
+        if let match = extras.first(where: { displayName($0) == name }) { return match }
+        return nil
+    }
+
+    static func isPrimarySeriesName(_ name: String) -> Bool {
+        StoreSnapshot.seriesNames.values.contains(name)
+            || ["Sleep", "Deep", "Core", "REM", "Unspecified", "Conflict"].contains(name)
+    }
+
     /// Readable name: the registry name when there is one, otherwise the ID split at capitals.
     static func displayName(_ metricID: String, registry: MetricRegistry = .mvp) -> String {
         if let name = registry.definition(id: metricID)?.displayName { return name }

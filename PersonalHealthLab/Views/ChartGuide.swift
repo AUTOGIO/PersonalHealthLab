@@ -27,7 +27,7 @@ struct ChartGuide: View {
                 .frame(maxWidth:.infinity,alignment:.leading)
         }
     }
-    static func metric(_ name:String) -> String {
+    static func metric(_ name:String, unit:String? = nil) -> String {
         let meaning = [
             "HRV":"Variation in heartbeat intervals (SDNN)", "Pulse":"Heartbeats per minute",
             "Resting HR":"Heart rate at rest", "Sleep":"Time asleep by wake day",
@@ -39,6 +39,6 @@ struct ChartGuide: View {
             "Diastolic":"Lower blood pressure reading", "AHI":"Breathing events per hour",
             "Usage":"Device use time", "Pressure":"Device pressure", "Leak":"Air leakage rate"
         ][name] ?? name
-        return meaning + " · " + (HealthSnapshot.units[name] ?? "") + " by day. Drag to inspect."
+        return meaning + " · " + (unit ?? HealthSnapshot.units[name] ?? "") + " by day. Drag to inspect."
     }
 }

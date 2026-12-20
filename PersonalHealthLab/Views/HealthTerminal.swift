@@ -18,6 +18,12 @@ nonisolated struct HealthSnapshot: Codable, Sendable {
     var sleepStages:[String:String]? = nil
     /// ECG key → the Watch's own label and logged symptoms, from the CSV header.
     var ecgDetails:[String:ECGDetails]? = nil
+    /// Units for series that are not in the curated `units` table.
+    var seriesUnits:[String:String]? = nil
+    func unit(for name:String) -> String {
+        if let unit = seriesUnits?[name], !unit.isEmpty { return unit }
+        return Self.units[name] ?? ""
+    }
     static let examples: [String:[Double]] = {
         let ranges = ["AHI": 1.0...9, "Usage": 3.0...9, "Leak": 1.0...25, "Pressure": 5.0...15,
                       "Glucose": 75.0...125, "Ferritin": 40.0...150, "LDL": 70.0...145, "HbA1c": 4.0...7]
@@ -57,6 +63,7 @@ struct HealthTerminal: View {
     @State private var rolling = false
     @State private var bars = false
     @State private var axes = ["Sleep","HRV","Resting HR"]
+    @State private var overviewSeries = ""
     @AppStorage("plotTheme") private var theme = PlotTheme.ocean
     private var palette: [Color] {
         theme == .ocean ? [.mint,.orange,.cyan,.purple,.pink,.indigo] :
@@ -75,6 +82,12 @@ struct HealthTerminal: View {
         case .space: axes
         default: ["HRV","Resting HR","Sleep","SpO₂","Pulse","Exercise"]
         }
+    }
+    private var extraNames: [String] {
+        MetricCatalog.extraSeriesNames(in: snapshot.series, page: page).filter { !values($0).isEmpty }
+    }
+    private var pickerNames: [String] {
+        snapshot.series.keys.sorted()
     }
     private var demo: Bool { (page == .therapy && snapshot.series.isEmpty) || page == .labs }
     private static let formatter: DateFormatter = {
@@ -167,10 +180,11 @@ struct HealthTerminal: View {
                 Text("Choose a recording, then drag the trace to inspect individual samples.")
                 Text("The 3D plot stacks consecutive one-second strips.")
             } else {
-                let name = inspected.flatMap { names.contains($0) ? $0 : nil } ?? names[0]
+                let inspectorNames = names + extraNames.filter { !names.contains($0) }
+                let name = inspected.flatMap { inspectorNames.contains($0) ? $0 : nil } ?? inspectorNames[0]
                 let map = values(name)
                 let day = cursor.map { Calendar.current.startOfDay(for:$0) } ?? map.keys.max() ?? end
-                let unit = HealthSnapshot.units[name] ?? ""
+                let unit = snapshot.unit(for: name)
                 Text(demo ? "FAKE • Demo values" : (page == .therapy ? "CPAP CSV • Daily" : (TestSession.navigation ? "FAKE • Synthetic daily" : "Apple Health • Daily"))).font(.caption.bold()).foregroundStyle((demo || TestSession.navigation) ? Color.orange : .mint)
                 Text(name).font(.title2.bold()).metricHover(origin(name))
                 Text(origin(name,days:[day])).font(.caption).foregroundStyle(.secondary)
@@ -193,13 +207,13 @@ struct HealthTerminal: View {
                 }
                 Divider()
                 Text("Metric Registry").font(.headline)
-                ForEach(Array(names.enumerated()),id:\.offset) { i,item in
+                ForEach(Array(inspectorNames.enumerated()),id:\.offset) { i,item in
                     Button { inspected = item } label: {
                         HStack {
                             Circle().fill(palette[i%palette.count]).frame(width:7,height:7)
                             Text(item)
                             Spacer()
-                            Text(HealthSnapshot.units[item] ?? "").foregroundStyle(.secondary)
+                            Text(snapshot.unit(for: item)).foregroundStyle(.secondary)
                         }.contentShape(Rectangle())
                     }.buttonStyle(.plain).metricHover(origin(item))
                 }
@@ -238,6 +252,14 @@ struct HealthTerminal: View {
                     Text(demo ? "Generated examples only • separate from recorded data" : page == .therapy ? "Nightly CPAP records • Drag to inspect" : "Through \(end.formatted(date:.abbreviated,time:.omitted)) • Daily means, exercise totals and sleep hours by wake day • Drag to inspect")
                         .foregroundStyle(.secondary)
                     if page == .correlation {
+                        HStack {
+                            Picker("X", selection: $selectedPair[0]) {
+                                ForEach(pickerNames, id: \.self) { Text($0) }
+                            }
+                            Picker("Y", selection: $selectedPair[1]) {
+                                ForEach(pickerNames, id: \.self) { Text($0) }
+                            }
+                        }
                         HStack(alignment:.top) {
                             terrain
                             scatter
@@ -248,7 +270,7 @@ struct HealthTerminal: View {
                         HStack {
                             ForEach(0..<3,id:\.self) { i in
                                 Picker(["X","Y","Z"][i],selection:$axes[i]) {
-                                    ForEach(snapshot.series.keys.sorted(),id:\.self) { Text($0) }
+                                    ForEach(pickerNames,id:\.self) { Text($0) }
                                 }.metricHover(origin(axes[i]))
                             }
                         }
@@ -286,6 +308,26 @@ struct HealthTerminal: View {
                             trend(name,palette[(i+2)%palette.count])
                         }
                     }
+                    if page == .overview, !pickerNames.isEmpty {
+                        let chosen = pickerNames.contains(overviewSeries) ? overviewSeries : (pickerNames.first ?? "")
+                        VStack(alignment: .leading, spacing: 8) {
+                            Picker("Any stored series", selection: Binding(
+                                get: { chosen },
+                                set: { overviewSeries = $0 }
+                            )) {
+                                ForEach(pickerNames, id: \.self) { Text($0) }
+                            }
+                            if !chosen.isEmpty { trend(chosen, theme.ink) }
+                        }.panel()
+                    }
+                    if [.sleep, .cardio, .respiratory, .training, .overview].contains(page), !extraNames.isEmpty {
+                        Text("More series").font(.headline)
+                        LazyVGrid(columns:[GridItem(.adaptive(minimum:320),spacing:14)],spacing:14) {
+                            ForEach(Array(extraNames.enumerated()), id: \.offset) { i, name in
+                                trend(name, palette[i % palette.count])
+                            }
+                        }
+                    }
                     ScrollView(.horizontal) { audit }
                 }
             }.padding(18)
@@ -301,13 +343,13 @@ struct HealthTerminal: View {
             Text(fake ? "FAKE • CPAP test data" : first == "AHI" ? "CPAP CSV • AHI & usage" : "HRV SDNN & Resting Heart Rate")
                 .font(.headline).foregroundStyle(fake ? Color.orange : .white)
             HStack {
-                Text(first + "  " + (a[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[first] ?? "")).foregroundStyle(theme.ink)
+                Text(first + "  " + (a[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + snapshot.unit(for: first)).foregroundStyle(theme.ink)
                 Spacer()
-                Text(second + "  " + (b[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[second] ?? "")).foregroundStyle(.orange)
+                Text(second + "  " + (b[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + snapshot.unit(for: second)).foregroundStyle(.orange)
             }.font(.caption.monospacedDigit()).metricHover(fake ? first + " / " + second + " • " + MetricOrigin.simulated : origin(first) + "\n" + origin(second))
             GraphExplanation(first + " and " + second,fake:fake) {
                 "Read dates from left to right. Each series has its own unit. Equal heights do not mean equal quantities.\n\n" +
-                GraphReading.daily(first,a,focus) + "\n\n" + GraphReading.daily(second,b,focus) +
+                GraphReading.daily(first,a,focus, unit: snapshot.unit(for: first)) + "\n\n" + GraphReading.daily(second,b,focus, unit: snapshot.unit(for: second)) +
                 "\n\nShared days • " + String(Set(a.keys).intersection(b.keys).count)
             }
             if dates.isEmpty { Text("No shared period. Open CPAP Performance for its own date range.") }
@@ -352,7 +394,7 @@ struct HealthTerminal: View {
                 }
             }
             GraphExplanation("Position in demo range",fake:true) {
-                "Each bar spans that example’s minimum to maximum.\n\n" + names.map { GraphReading.daily($0,values($0),date) }.joined(separator:"\n\n")
+                "Each bar spans that example’s minimum to maximum.\n\n" + names.map { GraphReading.daily($0,values($0),date, unit: snapshot.unit(for: $0)) }.joined(separator:"\n\n")
             }
             Text("Sample minimum to maximum • No clinical thresholds").font(.caption)
         }.panel()
@@ -368,8 +410,8 @@ struct HealthTerminal: View {
             GraphExplanation(pair.joined(separator:" × "),fake:demo) {
                 "One dot per shared day. X goes right and Y goes up. Drag to inspect the date.\n\n" +
                 GraphReading.correlation(r,days.count) + "\n\n" +
-                "X • " + GraphReading.daily(pair[0],a.filter { b[$0.key] != nil }) + "\n\n" +
-                "Y • " + GraphReading.daily(pair[1],b.filter { a[$0.key] != nil })
+                "X • " + GraphReading.daily(pair[0],a.filter { b[$0.key] != nil }, unit: snapshot.unit(for: pair[0])) + "\n\n" +
+                "Y • " + GraphReading.daily(pair[1],b.filter { a[$0.key] != nil }, unit: snapshot.unit(for: pair[1]))
             }
             ChartGuide("Each dot pairs two values on one day. r measures linear association from −1 to +1. n counts shared days. Drag to select.")
             Chart(days,id:\.self) { day in
@@ -430,7 +472,7 @@ struct HealthTerminal: View {
                 GridRow {
                     Text("Date").fixedSize().frame(minWidth:108)
                     ForEach(names.indices,id:\.self) { i in
-                        Text(names[i] + " · " + (HealthSnapshot.units[names[i]] ?? "")).fixedSize().metricHover(origin(names[i]))
+                        Text(names[i] + " · " + snapshot.unit(for: names[i])).fixedSize().metricHover(origin(names[i]))
                     }
                 }.foregroundStyle(theme.ink)
                 ForEach(days,id:\.self) { day in
@@ -528,7 +570,7 @@ struct HealthTerminal: View {
         return VStack(alignment:.leading) {
             GraphExplanation("Daily intensity") {
                 "Each column is a date. Each row uses its own low and high. Compare color within a row. Blank means missing.\n\n" +
-                matrix.indices.map { GraphReading.daily(matrix[$0],maps[$0]) }.joined(separator:"\n\n")
+                matrix.indices.map { GraphReading.daily(matrix[$0],maps[$0], unit: snapshot.unit(for: matrix[$0])) }.joined(separator:"\n\n")
             }
             Text("Daily intensity  /  Each row scaled from its own low to high • Blank = missing").font(.headline)
             HStack {
@@ -591,7 +633,7 @@ struct HealthTerminal: View {
             HStack {
                 Button(((demo || preview) ? "FAKE · " : "") + name) { inspected = name }.buttonStyle(.plain).foregroundStyle(tint).metricHover(sourceTip)
                 Spacer()
-                Text((map[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + (HealthSnapshot.units[name] ?? ""))
+                Text((map[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + snapshot.unit(for: name))
             }.font(.headline.monospacedDigit())
                 .metricHover(sourceTip)
             HStack {
@@ -602,10 +644,10 @@ struct HealthTerminal: View {
             }.lineLimit(1)
             GraphExplanation(name,fake:demo || preview) {
                 let overlay = days.contains { means[$0] != nil } ? "\nThe dashed white line averages seven consecutive days. Statistics below use the daily values." : ""
-                return ChartGuide.metric(name) + (bars ? " Bar height shows the daily value." : " Gaps mark missing days.") + overlay +
-                    "\n\n" + GraphReading.daily(name,map,focus) + "\n\n" + sourceTip
+                return ChartGuide.metric(name, unit: snapshot.unit(for: name)) + (bars ? " Bar height shows the daily value." : " Gaps mark missing days.") + overlay +
+                    "\n\n" + GraphReading.daily(name,map,focus, unit: snapshot.unit(for: name)) + "\n\n" + sourceTip
             }
-            ChartGuide(ChartGuide.metric(name)).metricHover(sourceTip)
+            ChartGuide(ChartGuide.metric(name, unit: snapshot.unit(for: name))).metricHover(sourceTip)
             Chart {
                 ForEach(days,id:\.self) { d in
                     if dayNotes[d] != nil {
@@ -642,10 +684,10 @@ struct HealthTerminal: View {
                     Text(["X","Y","Z"][i] + " " + keys[i] + " " + (v.min() ?? 0).formatted(.number.precision(.fractionLength(1))) + "–" + (v.max() ?? 0).formatted(.number.precision(.fractionLength(1))))
                 }
             }.font(.caption).foregroundStyle(.secondary).metricHover(inputs(keys,days))
-            ChartGuide("Each point is one shared day. Height shows " + keys[2] + " (" + (HealthSnapshot.units[keys[2]] ?? "") + "). Switch to Points to see only observations.")
+            ChartGuide("Each point is one shared day. Height shows " + keys[2] + " (" + snapshot.unit(for: keys[2]) + "). Switch to Points to see only observations.")
             if page != .space || days.isEmpty || SurfaceGPU.shared == nil {
                 GraphExplanation("3D • " + keys.joined(separator:" × "),fake:demo) {
-                    GraphReading.surface(keys,days,[x,y,z])
+                    GraphReading.surface(keys,days,[x,y,z], units: Dictionary(uniqueKeysWithValues: keys.map { ($0, snapshot.unit(for: $0)) }))
                 }
             }
             if days.isEmpty { ContentUnavailableView("No shared dates",systemImage:"cube") }
@@ -653,7 +695,8 @@ struct HealthTerminal: View {
                 if page == .space {
                     let base = HealthStatistics.baseline(values(keys[2],all:true),before:days.last!)
                     let data = ExplorerData(names:keys,days:days,samples:days.map { SIMD3(Float(x[$0]!),Float(y[$0]!),Float(z[$0]!)) },
-                                            baseline:base?.mean,fake:demo || TestSession.navigation)
+                                            baseline:base?.mean,fake:demo || TestSession.navigation,
+                                            units:Dictionary(uniqueKeysWithValues: keys.map { ($0, snapshot.unit(for: $0)) }))
                     ExplorerPlot(data:data,selected:cursor.flatMap { days.firstIndex(of:Calendar.current.startOfDay(for:$0)) },
                                  pick:{ cursor = days[$0] })
                         .id(keys)
@@ -664,7 +707,7 @@ struct HealthTerminal: View {
                 }
                 if let cursor = cursor.map({ Calendar.current.startOfDay(for:$0) }), days.contains(cursor) {
                     Text(Self.formatter.string(from:cursor) + " • " + keys.map { name in
-                        name + " " + (values(name)[cursor]?.formatted(.number.precision(.fractionLength(0...2))) ?? "—") + " " + (HealthSnapshot.units[name] ?? "")
+                        name + " " + (values(name)[cursor]?.formatted(.number.precision(.fractionLength(0...2))) ?? "—") + " " + snapshot.unit(for: name)
                     }.joined(separator:" · ")).font(.caption.monospacedDigit())
                 }
             } else {
