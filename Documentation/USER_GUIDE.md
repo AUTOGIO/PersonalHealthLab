@@ -244,7 +244,7 @@ A request tells a lab what to measure. A report tells you what it measured. The 
 
 **Example with invented values.** If the report says 5,2 mmol/L but Vision suggests 52, change the value to 5,2 and confirm the unit before checking the row. Both comma and point mean a decimal separator. For a printed count of 150 000, enter 150000 without grouping marks.
 
-Practice the scan with the local **FAKE Lab Practice** app and `FAKE_Blood_Tests_23.pdf` under `Practice/Blood Tests`. Check for the FAKE practice banner before importing. Quit that practice app to clear its results.
+Practice the scan with **Personal Health Lab Practice.app** in `Practice`. That copy has its own local store, separate from the original app. Import `FAKE_Blood_Tests_23.pdf` under `Practice/Blood Tests`. Remove practice results with **Settings → Erase local store…**.
 
 **Duplicates and privacy.** Only one result per test component and collection day is allowed. Use Edit on an existing entry to correct it. Reports are processed locally. The app saves reviewed measurements, not the PDF, photo or extracted page text. Keep your original reports for verification.
 

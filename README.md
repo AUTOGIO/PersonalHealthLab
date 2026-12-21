@@ -38,8 +38,7 @@ For launch testing, PHL_WORKSPACE selects an initial workspace by its Workspace 
 
 ## Synthetic practice files
 
-- **Blood tests** — Open the local FAKE Lab Practice.app in [Practice/Blood Tests](Practice/Blood%20Tests). Check for the FAKE practice banner before importing the [synthetic PDF](Practice/Blood%20Tests/FAKE_Blood_Tests_23.pdf). Quit to clear practice results. The app bundle stays local.
-- **Watch** — Use the [six-record XML](Practice/Watch/FAKE_Watch_6_records.xml) in the temporary Apple Health import window.
+- **Practice app** — Open [Personal Health Lab Practice.app](Practice/Personal%20Health%20Lab%20Practice.app). It uses its own sandbox store, separate from the original app. Import the [synthetic PDF](Practice/Blood%20Tests/FAKE_Blood_Tests_23.pdf) and the [six-record XML](Practice/Watch/FAKE_Watch_6_records.xml). Remove practice data with **Settings → Erase local store…**. The app bundle stays local.
 
 ## Chart reference
 
