@@ -20,6 +20,7 @@ Dashboard review, 2026-12-20. History of Phases 0 and 1: [Archive/PROJECT_HISTOR
 - Coverage rounds to the nearest whole percent. The inspector, daily records and Excel date column identify the snapshot time zone.
 - DashboardNavigationTests uses a fresh in-memory test session seeded from SyntheticFixtures. Its simulated lab order, study nights and isolated preferences require no imported records or connected folder.
 - In Settings, choose **Reveal Store Folder**. Finder selects the SwiftData store. Quit the app and copy its containing folder with all companion files. This helper opens Finder only. Calendar notes and lab intervals live in preferences and need separate backup.
+- In Settings, choose **Erase local store…** to delete SwiftData records, forget imported export fingerprints, and disconnect the folder. Original export files stay on disk. CPAP CSV nights, calendar notes, `lab-order.json` and `myair-study.json` are outside that store.
 
 ### Track A visual checks
 

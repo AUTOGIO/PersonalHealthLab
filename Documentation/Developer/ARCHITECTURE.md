@@ -6,7 +6,7 @@ Updated 2026-12-18. Personal Health Lab keeps data and math apart from rendering
 
 Apple Health export folder or a chosen XML file → `AppleHealthXMLImporter` → SwiftData store → `Analytics/StoreSnapshot` → `HealthSnapshot` (daily series) → Health Terminal views.
 
-There is one importer and one on-disk store. `Views/DashboardRefresh` scans a connected folder every 60 seconds and on launch. Data Ingestion imports a single file. Both call the same importer and write to the same container. **Start empty test session** opens a separate in-memory container that is discarded when it closes.
+There is one importer and one on-disk store. `Views/DashboardRefresh` scans a connected folder every 60 seconds and on launch. Data Ingestion imports a single file. Both call the same importer and write to the same container. **Start empty test session** opens a separate in-memory container that is discarded when it closes. **Settings → Erase local store…** deletes every SwiftData record, clears the remembered export fingerprints, and disconnects the folder. Original export files are not deleted.
 
 ## Layers
 

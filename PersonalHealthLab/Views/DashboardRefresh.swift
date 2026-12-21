@@ -95,8 +95,10 @@ nonisolated enum ExportFolder {
     var folder: URL?
     private var task: Task<Void, Never>?
     private var container: ModelContainer?
-    private let key = "DashboardReadOnlyRoot"
-    private let importedKey = "DashboardImportedExports"
+    static let folderBookmarkKey = "DashboardReadOnlyRoot"
+    static let importedExportsKey = "DashboardImportedExports"
+    private let key = DashboardFeed.folderBookmarkKey
+    private let importedKey = DashboardFeed.importedExportsKey
     /// Part of each remembered export fingerprint. Changing it makes every export import once
     /// more, so records of types the previous importer skipped are added. Stored records are skipped.
     static let importerRevision = "all-types-1"
