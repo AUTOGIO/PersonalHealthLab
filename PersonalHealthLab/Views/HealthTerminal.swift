@@ -62,6 +62,8 @@ struct HealthTerminal: View {
     @State private var reviewing = false
     @State private var rolling = false
     @State private var bars = false
+    /// False keeps the existing 3D plot. True shows the three recorded pair scatters.
+    @State private var plotFlat = false
     @State private var axes = ["Sleep","HRV","Resting HR"]
     @State private var overviewSeries = ""
     @AppStorage("plotTheme") private var theme = PlotTheme.ocean
@@ -684,6 +686,11 @@ struct HealthTerminal: View {
                     Text(["X","Y","Z"][i] + " " + keys[i] + " " + (v.min() ?? 0).formatted(.number.precision(.fractionLength(1))) + "–" + (v.max() ?? 0).formatted(.number.precision(.fractionLength(1))))
                 }
             }.font(.caption).foregroundStyle(.secondary).metricHover(inputs(keys,days))
+            Picker("Plot", selection: $plotFlat) {
+                Text("3D").tag(false)
+                Text("2D").tag(true)
+            }.pickerStyle(.segmented).frame(maxWidth: 160).accessibilityIdentifier("plot-dimension")
+            if !plotFlat {
             ChartGuide("Each point is one shared day. Height shows " + keys[2] + " (" + snapshot.unit(for: keys[2]) + "). Switch to Points to see only observations.")
             if page != .space || days.isEmpty || SurfaceGPU.shared == nil {
                 GraphExplanation("3D • " + keys.joined(separator:" × "),fake:demo) {
@@ -718,6 +725,17 @@ struct HealthTerminal: View {
                 }.frame(height:310).metricHover(inputs(keys,days))
             }
             if SurfaceGPU.shared == nil { HStack { Text("Drag to rotate"); Slider(value:$size,in:0.02...0.12).accessibilityLabel("Point size") } }
+            } else {
+                PairScatterCharts(
+                    names: keys,
+                    units: Dictionary(keys.map { ($0, snapshot.unit(for: $0)) }, uniquingKeysWith: { first, _ in first }),
+                    days: days,
+                    series: [x, y, z],
+                    fake: demo || TestSession.navigation,
+                    selected: cursor.map { Calendar.current.startOfDay(for: $0) },
+                    pick: { cursor = $0 }
+                )
+            }
         }.panel()
     }
     private var heatmap: some View {
