@@ -1,13 +1,33 @@
 # Personal Health Lab
 A practical user guide for the local macOS app
 
+This app stores and charts measurements on this Mac. It does not diagnose, classify, or give medical advice. Metric text stays descriptive. Orange **FAKE** labels mean generated values for practice.
+
+## Tips at a glance
+
+| Tip | Why it helps |
+| --- | --- |
+| Check **Through**, the unit, and the source before reading a shape. | A folder name cannot prove the latest measurement arrived. |
+| Use **ALL** when a short range looks empty. | **7D**, **30D**, **90D** and **1Y** end at the last recorded day in the store. |
+| Treat a dash as missing, and a recorded **0** as a measured zero. | Empty cells are not zeros. |
+| Hover a title or a plot for **Metric sources**. | Catalog text cannot prove which device recorded a day. |
+| Click **Explain this graph** for counts and units on that plot. | Scatter plots and paired charts use shared dates only. |
+| Turn **Terminal** off on Overview to see the proof charts. | The proof charts are a second view of the same store. |
+| Keep original exports, reports and CSVs. | The app reads them. It does not keep a second copy of every file. |
+| Practice with the FAKE files before using personal exports. | The temporary import window does not change the saved store. |
+
+**Keyboard shortcuts.** ⌘1 Overview Terminal · ⌘2 Sleep & Recovery · ⌘3 Cardio & HRV · ⌘4 Correlation Matrix · ⌘5 Data Ingestion · ⌘I Metric Inspector · ⌘− / ⌘= text size · ⌘0 restore 100%.
+
 ## 01 / Your first five minutes
 **Start with one question.** Did the app receive my latest measurements? Open **Overview Terminal**, leave **Terminal** on, select **30D**, and look at the **Through** date. Compare it with the date of the latest supported measurement in your export. The folder name alone cannot answer this question.
 
 1. Drag across the heart chart. Read the date and both values. HRV is in milliseconds. Resting heart rate is in beats per minute. Compare each line with its own earlier readings.
-2. Try **7D**, then **ALL**. These ranges end at the last recorded day in the store. A short range can hide an older measurement.
-3. Select a metric in the right-hand **Metric Registry**. The inspector summarizes the selected range. A dash means no observation for the selected day.
+2. Try **7D**, then **ALL**. These ranges end at the last recorded day in the store. A short range can hide an older measurement. **90D** and **1Y** use the same end date.
+3. Select a metric in the right-hand **Metric Registry**. The inspector summarizes the selected range. A dash means no observation for the selected day. Click **Latest** to return the cursor to the last day.
 4. Use **−** or **+** in the toolbar to resize the dashboard in 10% steps. Click the percentage to restore **100%**. The range is 80–150%. Settings also has a stepper. At larger sizes, scroll sideways or hide the inspector with the right sidebar button.
+5. Open the **Chart colors** menu to switch Ocean, Yellow, Red, Piano Black or Green. The **Chart explanations** button shows or hides the short inline hints.
+
+**Example.** The FAKE Watch file records three invented days. Day two has HRV 50 ms and resting heart rate 61 bpm. After that file is imported, **Through** should match 3 January 2026 if those are the latest stored days. Drag to that date and confirm both units.
 
 > A helpful rule: check the source, date and unit before interpreting a shape. A smooth curve can be an estimate. An orange FAKE label means the values were generated for testing.
 
@@ -22,10 +42,13 @@ Think of a bookshelf, a summary card and a separate lab notebook. The bookshelf 
 | Preferences | Dashboard magnification and the read-only folder bookmark normally survive relaunch. macOS can require you to reconnect a moved folder. |
 | Temporary session | The in-memory database is discarded on Start over, Done or quit. The selected XML file remains on disk. |
 | Viewing state | Expect the date range, cursor, camera position and selected workspace to reset. Random examples may change after relaunch. |
+| Outside the store | CPAP CSV nights, calendar notes, `lab-order.json` and `myair-study.json` stay until you clear them separately. |
 
 **One source.** The Terminal and Data Ingestion read the same store. A manual import shows up in the Terminal within a few seconds. Turning **Terminal** off shows the proof charts.
 
-> Persistence is local. Keep a protected backup of the original exports. Disconnecting the folder stops future scans and leaves imported records in the store. It does not erase the database.
+**Backup.** Quit the app. Open **Settings → Reveal Store Folder**. Copy the containing folder with every companion file. Keep original exports, lab reports, CPAP CSVs, `lab-order.json` and `myair-study.json` as well. Calendar notes and lab intervals live in preferences.
+
+> Persistence is local. Keep a protected backup of the original exports. Disconnecting the folder stops future scans and leaves imported records in the store. It does not erase the database. To empty the store, use **Settings → Erase local store…**.
 
 ## 03 / Run a clean experiment
 **Goal: prove that the importer recognizes duplicates without changing your saved records.** Use the supplied FAKE_Watch_6_records.xml. It contains three invented days, each with one HRV reading and one resting heart rate reading.
@@ -42,9 +65,17 @@ Think of a bookshelf, a summary card and a separate lab notebook. The bookshelf 
 | Same file again | 6 | 0 | 6 |
 | After Start over | 6 | 6 | 0 |
 
+**Example — reading the three FAKE days**
+
+| Date | HRV | Resting HR |
+| --- | --- | --- |
+| 2026-01-01 | 44 ms | 64 bpm |
+| 2026-01-02 | 50 ms | 61 bpm |
+| 2026-01-03 | 46 ms | 63 bpm |
+
 > Think of stamping tickets. The second pass sees six tickets that already carry a stamp. A clean session starts with a new stamp book. No personal files need to be deleted.
 
-**Scope.** This exercise tests the manual importer. The main dashboard and its normal refresh can continue in the background. The test window does not wipe either saved store. To test the main dashboard with a completely separate app container, use a separate macOS user account. Avoid manually deleting database files.
+**Scope.** This exercise tests the manual importer. The main dashboard and its normal refresh can continue in the background. The test window does not wipe either saved store. To start the main dashboard from an empty store, use **Settings → Erase local store…**. Original export folders stay on disk.
 
 ## 04 / Add a new Apple Watch reading
 The watch records a measurement. It must reach Apple Health and be included in an export that the Mac can read. This app watches local files. It has no live Watch connection.
@@ -70,6 +101,8 @@ Example folder layout
 
 After an app update that adds record types, every export in the connected folder is imported once more. Records already stored are skipped, so nothing is counted twice.
 
+**Start over from a new export.** A new Apple Health export usually contains the full history still stored on the iPhone, not only readings from today. The dashboard’s first day is the earliest date in that export. Keep a backup of older folders if you still need them. Open **Settings → Erase local store…** and confirm. The app deletes imported records, saved lab results and import history, and disconnects the folder so an old `export.xml` is not imported again immediately. Put only the new unzipped folder in the parent directory, reconnect, then **Refresh now**. CPAP CSV nights, calendar notes, `lab-order.json` and `myair-study.json` stay until you clear them separately.
+
 | Current route | Supported examples |
 | --- | --- |
 | Terminal | Primary charts: Pulse, HRV, resting HR, oxygen saturation, respiration, sleep stages, breathing disturbances, exercise minutes, running power, VO₂ max, body mass and blood pressure. **More series** adds the other stored types on Sleep, Cardio, Respiratory, Training and Overview. Overview can also pick any stored series. Totals such as steps and energy use the same largest-source rule as All Health Data. |
@@ -79,6 +112,22 @@ After an app update that adds record types, every export in the connected folder
 | Demo only | The CPAP CSV view uses generated examples until you import a CSV. The separate myAir study labels each night by source. Lab Biomarkers labels missing tests with FAKE previews. A missing-range trend can also show an individually labeled fake preview. |
 
 > Every stored type is listed in All Health Data and also appears on a Health Terminal dashboard. Sleeping wrist temperature is plotted under **More series** on Sleep & Recovery. A type with no days in the selected range stays hidden on that dashboard.
+
+### Manual import and inventory
+
+Open **Data Ingestion**. Choose **Import Apple Health export…** and select `export.xml`. The file is read in a streaming pass and is not copied. Watch **Read**, **Imported**, **Duplicates**, **Unsupported** and **Invalid**. **Cancel** stops a running import. **Copy summary** copies counts and timing only.
+
+**Example — second import of the FAKE Watch file.** Read 6, Imported 0, Dup 6. The store already holds those six records.
+
+Choose **Inventory types without curated charts…** to scan an XML file without importing it. The list groups identifiers that have no curated chart, with the exported unit and a count. Those types still appear in All Health Data after a real import. The scan saves nothing.
+
+### All Health Data and Metric Library
+
+**All Health Data.** Select a type in the table. The right pane shows the identifier, daily rule, unit, a chart for the current timeframe, sources and the latest records. A chart icon marks types that also appear on the named dashboards.
+
+**Example.** Select a steps type, choose **ALL**, and read the daily rule. If the rule is a largest-source total, the day shows one source’s sum, not iPhone plus Watch added together. Choose **30D** if the chart says there are no values in this timeframe.
+
+**Metric Library.** Select a catalog metric. ⌘I opens the Metric Inspector with definition, unit, sources, formula, limitations and the note that a clinical reference range is not set. Hover a row for catalog sources. A catalog entry describes the metric. It does not name the device that recorded a particular day.
 
 ## 05 / Read the graphs like an experiment
 
@@ -104,9 +153,21 @@ The explanations use descriptive statistics. A pattern across dates does not est
 
 ### Dashboard walkthrough
 
-**Overview Terminal.** Drag across the heart lines to compare values on a selected day. The CPAP card reads daily CSV data when present and labels examples otherwise. In the hourly map, each column is a date and each row is a local hour. Color shows average pulse. The lower stripe marks the sleep stage with the most recorded time in that hour. Blank space means missing data. Use **Any stored series** to chart a type that is not one of the six primary Overview metrics. Types that do not belong to Sleep, Cardio, Respiratory or Training appear under **More series**.
+**Overview Terminal.** Drag across the heart lines to compare values on a selected day. The CPAP card reads daily CSV data when present and labels examples otherwise. In the hourly map, each column is a date and each row is a local hour. Color shows average pulse. The lower stripe marks the sleep stage with the most recorded time in that hour. Blank space means missing data. Use **Any stored series** to chart a type that is not one of the six primary Overview metrics. Types that do not belong to Sleep, Cardio, Respiratory or Training appear under **More series**. Turn **Bars** on to draw the second series as bars. Turn **7-day mean** on to draw a white dashed line for a complete trailing week.
 
 **Sleep & Recovery, Cardio & HRV, Respiratory, Training & Recovery.** Compare the time series with a scatter plot or surface, then check the dated rows below. The primary charts stay in place. **More series** adds the other stored types for that page, such as wrist temperature on Sleep, walking metrics on Cardio, audio exposure on Respiratory, and steps or energy on Training. The dashboard uses daily means for many metrics, totals exercise minutes and merges overlapping sleep intervals. Sleep is grouped by local noon-to-noon periods. Cumulative types such as steps use the largest-source daily total. Manual heart charts can show individual observations instead.
+
+**Example — 7-day mean.** Turn the switch on. The white dashed line appears only for a complete week of daily values. A missing day breaks the line. The inspector summary still uses the observed days, not the dashed line.
+
+### Data quality, lag and notes
+
+On a recorded dashboard, open **Data quality & analysis**.
+
+1. **Coverage.** Each bar counts dates with a value. **Example.** 20 of 30 days displays 67%. 1 of 8 days displays 13%. The percentage counts days, not hours of recording.
+2. **Lag & sensitivity.** Pair X on day d with Y on d plus an offset from −14 to +14. **Example.** For exercise followed by next-morning sleep, choose Exercise, Sleep and **+1**. Compare with offset 0. Missing dates stay missing.
+3. **Omit one X date.** Remove one pair from the comparison. The display keeps the original r and n beside the remaining r, n and difference. No stored sample is deleted.
+4. **Raw samples.** Pick a metric and a local day to list original observations before daily aggregation. Sleep lists intervals that intersect the noon-to-noon bucket.
+5. **Calendar notes.** Pick a date, type a note, then **Save**. A yellow rule can mark that day on recorded trends. A note cannot create an observation. Clear the text and save to remove it.
 
 ### 3D Explorer
 
@@ -123,11 +184,25 @@ Try **Sleep** on X, **HRV** on Y and **Resting HR** on Z, or choose any other st
 
 **Correlation Matrix.** Use the X and Y pickers to compare any two stored series, or select a cell in the six-series matrix (HRV, Sleep, Pulse, SpO₂, REM, Exercise). The number n counts dates with both measurements. Pearson r summarizes linear association from −1 to +1. It requires at least three paired dates and variation in both series. A dash is not a zero. Correlation does not establish cause. The matrix and terrain stay on those six series so the grid remains readable.
 
-**ECG Studio.** Pick a recording, move **Position**, adjust **Window**, and drag the trace to inspect time and voltage. The 3D view stacks one-second strips and uses every eighth sample. Use the 2D trace for individual samples.
+**ECG Studio.** Pick a recording, move **Position**, adjust **Window**, and drag the trace to inspect time and voltage. The 3D view stacks one-second strips and uses every eighth sample. Use the 2D trace for individual samples. Open **Align candidate R peaks • full recording** only as an experimental overlay. Motion can create extra candidates. The app does not classify rhythm.
 
 **CPAP Performance and Lab Biomarkers.** Practice rotation, selection and table reading. Use CPAP CSV for imported nightly measurements and myAir study for screenshot comparisons. Orange FAKE cards are generated. Lab Biomarkers uses saved blood results wherever available. Fake trend previews never enter the saved records or the recorded-data correlation matrix.
 
 > Small experiment: if HRV exists on Monday and Tuesday, but sleep exists only on Tuesday and Wednesday, the pair has just one shared date. Both charts can have two points while the correlation stays blank.
+
+### CPAP CSV import
+
+Prepare a UTF-8 CSV with this exact header and one local date per row.
+
+```csv
+date,usage_h,ahi_events_h,pressure_cmH2O,leak_L_min
+2026-01-01,6.5,2.1,8.0,12.0
+2026-01-02,7.0,1.8,8.0,11.5
+```
+
+Those two rows are invented practice values. Use YYYY-MM-DD dates, decimal points, hours from 0 through 24, nonnegative values and unique dates. Do not fill a missing night with a made-up zero.
+
+In **CPAP Performance**, choose **Import CPAP CSV**. Confirm **Use CSV** only after checking the file. This replaces the previous CPAP series. Keep the source CSV. The CPAP dashboard ends at its own latest date. Overview filters CPAP to the Apple Health window.
 
 ### CPAP Performance → myAir study
 
@@ -169,6 +244,8 @@ A request tells a lab what to measure. A report tells you what it measured. The 
 
 **Example with invented values.** If the report says 5,2 mmol/L but Vision suggests 52, change the value to 5,2 and confirm the unit before checking the row. Both comma and point mean a decimal separator. For a printed count of 150 000, enter 150000 without grouping marks.
 
+Practice the scan with the local **FAKE Lab Practice** app and `FAKE_Blood_Tests_23.pdf` under `Practice/Blood Tests`. Check for the FAKE practice banner before importing. Quit that practice app to clear its results.
+
 **Duplicates and privacy.** Only one result per test component and collection day is allowed. Use Edit on an existing entry to correct it. Reports are processed locally. The app saves reviewed measurements, not the PDF, photo or extracted page text. Keep your original reports for verification.
 
 **Enter a result manually**
@@ -185,7 +262,23 @@ A request tells a lab what to measure. A report tells you what it measured. The 
 
 **Local storage.** Reviewed and manually entered results are stored in SwiftData. The order list is stored separately in lab-order.json in the private app container. Keep both when migrating to another Mac. The temporary import exercise does not change the blood test history.
 
-## 07 / Troubleshooting and technical notes
+## 07 / Worked examples
+
+These examples use invented numbers. They show how to operate the app.
+
+**Example 1 — confirm a new export arrived.** Connect the parent folder. Choose **Refresh now**. Open Overview Terminal, select **ALL**, and read **Through**. If Through is older than the latest measurement you expected, open the unzipped folder and confirm `export.xml` sits directly inside `apple_health_export_…`. A ZIP file alone is not imported.
+
+**Example 2 — a type that is stored but not on a primary chart.** Open **All Health Data** and select the type. Note the daily rule and unit. Then open Overview Terminal and choose the same name in **Any stored series**. If the named dashboard hides it, switch to **ALL**. A type with no days in the selected range stays hidden.
+
+**Example 3 — shared dates.** Sleep exists on Tuesday and Wednesday. HRV exists on Monday and Tuesday. Sleep × HRV has one shared date. Pearson r stays blank until three paired dates exist and both series vary. Open **Explain this graph** and read n.
+
+**Example 4 — steps from two sources.** iPhone and Watch can both record steps. All Health Data and the Training **More series** chart show the largest source for that day. They do not add the two sources together.
+
+**Example 5 — copy a table to a spreadsheet.** Open the status menu, choose **Copy daily table for Excel**, and paste into an empty sheet. Each row is a date. Each column is a stored series with its unit. An empty cell means no observation.
+
+**Example 6 — inspect one unusual day.** Drag to the date. Read the inspector value and unit. Open **Data quality & analysis → Raw samples** for that metric and day. Hover the plot for **Metric sources**. Compare the original observations with the daily mean or total.
+
+## 08 / Troubleshooting and technical notes
 | Symptom | First check |
 | --- | --- |
 | Old Through date | Confirm the new export contains a supported measurement and that export.xml is one folder below the connected parent. A ZIP alone is insufficient. |
@@ -193,6 +286,8 @@ A request tells a lab what to measure. A report tells you what it measured. The 
 | A FAKE chart appears | Select ALL and check recorded dates. A fake preview is excluded from real summaries. Import a daily CSV to replace the CPAP demo. Lab Biomarkers switches to saved results after entry. |
 | Imported but no new point | Check Dup, Unsupported and Invalid. Check the time range: it ends at the last recorded day. |
 | Controls seem crowded | Click the percentage to restore 100%, expand the window or use Settings. Keyboard shortcuts are ⌘−, ⌘= and ⌘0. |
+| Folder asks to reconnect | macOS can drop a bookmark after a move. Choose **Connect personal_health_data folder…** again. Imported records stay in the store. |
+| Database unavailable | Read the launch message. The screen says no health data was read. Quit and reopen after the store can be created. Restore the backed-up store folder if you have one. |
 
 **Copy the daily table to Excel.** Open the toolbar status menu and choose **Copy daily table for Excel**, then paste into an empty sheet. Each row is a date and each column is a stored series with its unit, including types shown under **More series**. An empty cell means no observation, not zero. Decimals use your Mac's number format. The copy is one-way and changes nothing in the app. It goes to the clipboard because the app cannot write files you choose.
 
