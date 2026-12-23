@@ -45,15 +45,15 @@ enum GraphReading {
         if valid.count == 1 { return "One value • \(number(summary.mean)) \(unit). No trend to compare." }
         return "\(valid.count) values • \(number(summary.minimum))–\(number(summary.maximum)) \(unit) • mean \(number(summary.mean)) \(unit)."
     }
-    static func daily(_ name:String,_ map:[Date:Double],_ focus:Date? = nil) -> String {
+    static func daily(_ name:String,_ map:[Date:Double],_ focus:Date? = nil, unit:String? = nil) -> String {
         let days = map.keys.sorted()
-        let unit = HealthSnapshot.units[name] ?? ""
-        var text = name + " • " + stats(Array(map.values),unit)
+        let resolved = unit ?? (HealthSnapshot.units[name] ?? "")
+        var text = name + " • " + stats(Array(map.values),resolved)
         if let a = days.first, let b = days.last, a != b, let x = map[a], let y = map[b] {
-            text += "\n\(a.formatted(date:.abbreviated,time:.omitted)) → \(b.formatted(date:.abbreviated,time:.omitted)) • \(number(x)) → \(number(y)) \(unit)."
+            text += "\n\(a.formatted(date:.abbreviated,time:.omitted)) → \(b.formatted(date:.abbreviated,time:.omitted)) • \(number(x)) → \(number(y)) \(resolved)."
         }
         if let focus {
-            text += "\n\(focus.formatted(date:.abbreviated,time:.omitted)) • " + (map[focus].map { number($0) + " " + unit } ?? "no value")
+            text += "\n\(focus.formatted(date:.abbreviated,time:.omitted)) • " + (map[focus].map { number($0) + " " + resolved } ?? "no value")
         }
         return text
     }
@@ -62,12 +62,12 @@ enum GraphReading {
         let direction = r > 0 ? "Higher X tended to occur with higher Y." : r < 0 ? "Higher X tended to occur with lower Y." : "No linear association in these pairs."
         return "\(n) pairs • Pearson r = \(number(r)). \(direction) Values near zero indicate little linear association. Association does not establish cause."
     }
-    static func surface(_ axes:[String],_ days:[Date],_ maps:[[Date:Double]]) -> String {
+    static func surface(_ axes:[String],_ days:[Date],_ maps:[[Date:Double]], units:[String:String] = [:]) -> String {
         guard !days.isEmpty else {
             return "No shared dates for " + axes.joined(separator:", ") + ". A point requires all three readings on the same day. Try a longer period or another combination."
         }
         let lines = axes.indices.map { i in
-            ["X","Y","Z"][i] + " • " + axes[i] + "\n" + stats(days.compactMap { maps[i][$0] },HealthSnapshot.units[axes[i]] ?? "")
+            ["X","Y","Z"][i] + " • " + axes[i] + "\n" + stats(days.compactMap { maps[i][$0] }, units[axes[i]] ?? HealthSnapshot.units[axes[i]] ?? "")
         }
         let guide = days.count < 3 ? "Fewer than three matched days. Only points are available." : "On Metal, the mesh estimates between and beyond samples. Fading marks sparse regions. Switch to Points for inputs alone."
         return "\(days.count) shared days. Each white point combines three values from one date. Height represents \(axes[2]).\n\n" + lines.joined(separator:"\n\n") + "\n\nAxes scale independently. " + guide

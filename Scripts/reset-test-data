@@ -1,0 +1,120 @@
+#!/bin/zsh
+# Reset Personal Health Lab to a clean first launch, for testing.
+# Quits the app, lists what will be removed, asks for confirmation, then
+# moves the items to a dated folder in the Trash (recoverable until you
+# empty the Trash). Removes:
+#   - the SwiftData store (imported records, workouts, saved lab results)
+#   - app files in Application Support (lab-order.json, myair-study.json, …)
+#   - preferences, including the connected-folder bookmark and the list of
+#     exports already imported, plus leftover UI-test preference suites
+#   - caches and saved window state
+# It never touches the Apple Health export folders you connected.
+#
+# Usage: Scripts/reset-test-data [--dry-run] [--yes]
+#   --dry-run  only list what would be removed
+#   --yes      skip the confirmation (for scripts)
+# Without a terminal, the confirmation is a macOS dialog.
+set -u
+
+BUNDLE_ID=local.healthlab.PersonalHealthLab
+LIB=${PHL_RESET_LIBRARY:-$HOME/Library/Containers/$BUNDLE_ID/Data/Library}
+TRASH=${PHL_RESET_TRASH:-$HOME/.Trash}
+
+dry=0 yes=0
+for arg in "$@"; do
+    case $arg in
+        --dry-run) dry=1 ;;
+        --yes) yes=1 ;;
+        *) echo "Unknown option: $arg" >&2; exit 2 ;;
+    esac
+done
+
+setopt null_glob
+PREFS="$LIB/Preferences/$BUNDLE_ID.plist"
+items=(
+    "$LIB/Application Support"/default.store(N)
+    "$LIB/Application Support"/default.store-*(N)
+    "$LIB/Application Support"/*.json(N)
+    "$PREFS"(N)
+    "$LIB/Preferences"/PHL-Test-*.plist(N)
+    "$LIB/Preferences"/TrackA-*.plist(N)
+    "$LIB/Caches/$BUNDLE_ID"(N)
+    "$LIB/Saved Application State/$BUNDLE_ID.savedState"(N)
+)
+
+if (( ${#items} == 0 )); then
+    echo "Nothing to remove: Personal Health Lab has no saved data."
+    exit 0
+fi
+
+summary="Personal Health Lab data to remove:"
+for item in $items; do
+    size=$(/usr/bin/du -sh "$item" 2>/dev/null | /usr/bin/cut -f1)
+    summary+=$'\n'"  ${item#$LIB/}  ($size)"
+done
+store="$LIB/Application Support/default.store"
+if [[ -f $store ]]; then
+    counts=$(/usr/bin/sqlite3 -readonly "file:$store?mode=ro" \
+        "SELECT (SELECT count(*) FROM ZHEALTHOBSERVATION)||' records, '||(SELECT count(*) FROM ZWORKOUT)||' workouts, '||(SELECT count(*) FROM ZLABRESULT)||' lab results'" 2>/dev/null)
+    [[ -n $counts ]] && summary+=$'\n'"  Store holds: $counts"
+fi
+echo "$summary"
+
+if (( dry )); then
+    echo "Dry run: nothing was changed."
+    exit 0
+fi
+
+if (( ! yes )); then
+    if [[ -t 0 ]]; then
+        echo
+        read "answer?Quit the app and move these to the Trash? Type yes to continue: "
+        [[ $answer == yes ]] || { echo "Cancelled. Nothing was changed."; exit 1; }
+    else
+        /usr/bin/osascript - "$summary" >/dev/null 2>&1 <<'EOF' || { echo "Cancelled. Nothing was changed."; exit 1; }
+on run argv
+    display dialog (item 1 of argv) & return & return & "Personal Health Lab will quit. The items go to the Trash." with title "Reset test data" buttons {"Cancel", "Move to Trash"} default button "Cancel" cancel button "Cancel" with icon caution
+end run
+EOF
+    fi
+fi
+
+# Quit the app (any copy) and wait for it to exit. Skipped when
+# PHL_RESET_LIBRARY points the script at another folder (for testing it).
+if [[ -z ${PHL_RESET_LIBRARY:-} ]]; then
+    /usr/bin/osascript -e "if application id \"$BUNDLE_ID\" is running then tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1
+    for _ in {1..20}; do
+        /usr/bin/pgrep -qx PersonalHealthLab
+        running=$?
+        (( running == 0 )) || break
+        sleep 0.5
+    done
+    if (( running == 0 )); then
+        echo "Personal Health Lab is still running. Quit it and try again. Nothing was changed." >&2
+        exit 1
+    elif (( running != 1 )); then
+        echo "Could not check whether Personal Health Lab is running. Nothing was changed." >&2
+        exit 1
+    fi
+fi
+
+dest="$TRASH/PersonalHealthLab reset $(/bin/date +%Y-%m-%d\ %H.%M.%S)"
+/bin/mkdir -p "$dest" || { echo "Could not create $dest. Nothing was changed." >&2; exit 1; }
+
+failed=0
+for item in $items; do
+    if [[ $item == $PREFS ]]; then
+        # Copy for the Trash, then delete through cfprefsd so its cache
+        # cannot write the old values (and the folder bookmark) back.
+        /bin/cp -p "$item" "$dest/" && /usr/bin/defaults delete "${PREFS%.plist}" >/dev/null 2>&1
+        /bin/rm -f "$item"
+    else
+        /bin/mv "$item" "$dest/" || failed=1
+    fi
+done
+
+if (( failed )); then
+    echo "Some items could not be moved. See above. Moved items are in: $dest" >&2
+    exit 1
+fi
+echo "Done. Personal Health Lab will start empty. Removed items are in the Trash: ${dest:t}"

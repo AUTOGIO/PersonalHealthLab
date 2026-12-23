@@ -22,7 +22,8 @@ nonisolated enum DailyTable {
             return decimal == "." ? text : text.replacingOccurrences(of: ".", with: decimal)
         }
         let header = [snapshot.dayZone.map { "Date (" + $0 + ")" } ?? "Date"] + names.map { name in
-            HealthSnapshot.units[name].map { "\(name) (\($0))" } ?? name
+            let unit = snapshot.unit(for: name)
+            return unit.isEmpty ? name : "\(name) (\(unit))"
         }
         var lines = [header.map(cell).joined(separator: separator)]
         for date in dates {

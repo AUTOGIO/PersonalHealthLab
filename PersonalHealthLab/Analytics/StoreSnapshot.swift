@@ -41,17 +41,13 @@ nonisolated enum StoreSnapshot {
         var exportUnit = "count"
     }
 
-    /// Reads every supported observation and builds the daily view model.
+    /// Reads every stored observation and builds the daily view model.
     /// Day boundaries use `timeZone`. The store keeps instants, not the offset written in the
     /// export, so the caller chooses the zone explicitly. Returns nil when the store holds no samples.
     static func build(container: ModelContainer, timeZone: TimeZone, ecgs: [String: [Double]] = [:]) throws -> HealthSnapshot? {
         let context = ModelContext(container)
-        var samples: [Sample] = []
-        for metricID in Array(seriesNames.keys) + ["sleepAnalysis"] {
-            let descriptor = FetchDescriptor<HealthObservation>(predicate: #Predicate { $0.metricID == metricID })
-            for o in try context.fetch(descriptor) {
-                samples.append(Sample(metricID: o.metricID, value: o.value, start: o.start, end: o.end, category: o.categoryValue, source: o.sourceName, device: o.deviceName, exportUnit:o.originalUnit))
-            }
+        let samples = try context.fetch(FetchDescriptor<HealthObservation>()).map {
+            Sample(metricID: $0.metricID, value: $0.value, start: $0.start, end: $0.end, category: $0.categoryValue, source: $0.sourceName, device: $0.deviceName, exportUnit: $0.originalUnit)
         }
         return build(samples: samples, timeZone: timeZone, ecgs: ecgs)
     }
@@ -83,7 +79,9 @@ nonisolated enum StoreSnapshot {
             origins[name, default: [:]][key, default: []].insert(label)
         }
         var nights: [String:[Sample]] = [:]
+        var extras: [String:[Sample]] = [:]
         var rejected = 0
+        let curated = Set(seriesNames.keys).union(["sleepAnalysis"])
         for s in samples {
             if s.metricID == "sleepAnalysis" {
                 guard let raw = s.category, raw.hasPrefix(asleepPrefix), s.end > s.start else { continue }
@@ -105,6 +103,8 @@ nonisolated enum StoreSnapshot {
                 record(s, name, key)
                 values[name, default: [:]][key, default: []].append(s.value)
                 if name == "Pulse" { pulse[hour.string(from: s.start), default: []].append(s.value) }
+            } else if !curated.contains(s.metricID) {
+                extras[s.metricID, default: []].append(s)
             }
         }
         for (key, rows) in nights {
@@ -122,24 +122,41 @@ nonisolated enum StoreSnapshot {
                 }
             }
         }
-        guard !values.isEmpty || !sleep.isEmpty else { return nil }
-
         var series: [String: [String: Double]] = [:]
+        var seriesUnits: [String: String] = [:]
         for (name, days) in values {
             series[name] = days.mapValues { v in
                 let total = v.reduce(0, +)
                 return summed.contains(name) ? total : total / Double(v.count)
             }
+            seriesUnits[name] = HealthSnapshot.units[name] ?? ""
         }
         for (name, nights) in sleep {
             series[name] = nights.mapValues(mergedHours)
+            seriesUnits[name] = HealthSnapshot.units[name] ?? "h"
         }
+        for (metricID, rows) in extras {
+            let name = MetricCatalog.displayName(metricID)
+            let detail = MetricCatalog.detail(samples: rows, metricID: metricID, calendar: calendar)
+            guard !detail.days.isEmpty else { continue }
+            var daily: [String: Double] = [:]
+            for item in detail.days {
+                daily[day.string(from: item.day)] = item.value
+            }
+            series[name] = daily
+            seriesUnits[name] = detail.unit
+            for sample in rows {
+                record(sample, name, day.string(from: sample.start))
+            }
+        }
+        guard !series.isEmpty else { return nil }
         return HealthSnapshot(
             series: series,
             ecgs: ecgs, dayZone: timeZone.identifier,
             origins: origins, rejectedUnits: rejected,
             hourlyPulse: pulse.mapValues { $0.reduce(0, +) / Double($0.count) },
-            sleepStages: stages.compactMapValues { row in row.max { $0.value < $1.value }?.key }
+            sleepStages: stages.compactMapValues { row in row.max { $0.value < $1.value }?.key },
+            seriesUnits: seriesUnits
         )
     }
 

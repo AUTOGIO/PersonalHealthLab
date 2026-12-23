@@ -7,13 +7,14 @@ struct ExplorerData {
     let samples:[SIMD3<Float>]
     let baseline:Double?
     let fake:Bool
-    var unit:String { HealthSnapshot.units[names[2]] ?? "" }
+    var units:[String:String] = [:]
+    var unit:String { units[names[2]] ?? HealthSnapshot.units[names[2]] ?? "" }
     func axis(_ i:Int) -> String {
-        names[i] + " (" + (HealthSnapshot.units[names[i]] ?? "") + ")"
+        names[i] + " (" + (units[names[i]] ?? HealthSnapshot.units[names[i]] ?? "") + ")"
     }
     func label(_ i:Int) -> String {
         days[i].formatted(date:.abbreviated,time:.omitted) + "\n" + (0..<3).map {
-            names[$0] + " " + Self.number(samples[i][$0]) + " " + (HealthSnapshot.units[names[$0]] ?? "")
+            names[$0] + " " + Self.number(samples[i][$0]) + " " + (units[names[$0]] ?? HealthSnapshot.units[names[$0]] ?? "")
         }.joined(separator:"\n")
     }
     static func number(_ v:Float) -> String { v.formatted(.number.precision(.fractionLength(0...2))) }

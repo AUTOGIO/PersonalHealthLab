@@ -18,6 +18,8 @@ struct ContentView: View {
     }
     @State private var feed = DashboardFeed()
     @State private var useSnapshot = true
+    @State private var confirmingErase = false
+    @State private var eraseMessage = ""
     var body: some View {
         @Bindable var appState = appState
         NavigationSplitView {
@@ -137,6 +139,8 @@ struct ContentView: View {
             BloodTestsView()
         case .ingestion:
             DataIngestionWorkspace()
+        case .alldata:
+            AllHealthDataView(timeframe: appState.timeframe, revision: feed.revision)
         case .library:
             MetricLibraryView()
         case .settings:
@@ -148,6 +152,18 @@ struct ContentView: View {
                             NSWorkspace.shared.activateFileViewerSelecting([store])
                         }
                     }.disabled(modelContext.container.configurations.first?.isStoredInMemoryOnly != false)
+                    Text("Erase removes imported Watch records, saved lab results, and import history from this Mac. Original export folders stay unchanged. The connected folder is disconnected so an old export is not imported again immediately.")
+                    Button("Erase local store…", role: .destructive) { confirmingErase = true }
+                        .disabled(appState.isImporting)
+                    if !eraseMessage.isEmpty {
+                        Text(eraseMessage).foregroundStyle(.secondary)
+                    }
+                }
+                .confirmationDialog("Erase the local store?", isPresented: $confirmingErase) {
+                    Button("Erase local store", role: .destructive) { eraseLocalStore() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("This cannot be undone from the app. Keep a backup of the original exports if you still need them.")
                 }
                 Section("Dashboard text size") {
                     Stepper("\(textPercent)%",value:$textPercent,in:80...150,step:10)
@@ -158,6 +174,18 @@ struct ContentView: View {
                     Button("Start empty test session…") { testing = true }
                 }
             }.formStyle(.grouped)
+        }
+    }
+
+    private func eraseLocalStore() {
+        do {
+            try HealthLabStore.eraseAll(in: modelContext.container)
+            HealthLabStore.forgetImportedExports()
+            feed.disconnect()
+            appState.refreshViewportData(modelContainer: modelContext.container)
+            eraseMessage = "Local store is empty. Connect a folder that contains only the new export, then Refresh now."
+        } catch {
+            eraseMessage = "The local store could not be erased. \(error.localizedDescription)"
         }
     }
 }

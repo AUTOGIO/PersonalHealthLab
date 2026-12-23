@@ -25,4 +25,13 @@ struct DailyTableTests {
         let text = DailyTable.make(HealthSnapshot(series: [:], ecgs: [:]))
         #expect(text == "Date\n")
     }
+
+    @Test func uncuratedSeriesUsesSnapshotUnit() {
+        let snapshot = HealthSnapshot(
+            series: ["Step Count": ["2026-01-01": 150]],
+            ecgs: [:],
+            seriesUnits: ["Step Count": "count"]
+        )
+        #expect(DailyTable.make(snapshot).hasPrefix("Date\tStep Count (count)\n"))
+    }
 }

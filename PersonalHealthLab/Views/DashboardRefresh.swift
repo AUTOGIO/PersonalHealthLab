@@ -7,6 +7,13 @@ import os
 import SwiftData
 import SwiftUI
 
+/// One Apple Watch ECG recording read from an export CSV.
+nonisolated struct ECGRecording: Sendable {
+    var key: String
+    var samples: [Double]
+    var details: ECGDetails
+}
+
 /// Finds exports inside a connected folder and reads ECG CSV files, which the store does not hold.
 nonisolated enum ExportFolder {
     static func exports(_ root: URL) throws -> [URL] {
@@ -44,7 +51,18 @@ nonisolated enum ExportFolder {
 
     /// Reads one Apple Health ECG CSV (512 Hz, µV). Returns the recording's date label and samples.
     static func electrocardiogram(_ file: URL) throws -> (key: String, samples: [Double]) {
-        let rows = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+        let trace = try electrocardiogramRecording(file)
+        return (trace.key, trace.samples)
+    }
+
+    /// Reads one Apple Health ECG CSV with the header fields the Watch wrote:
+    /// its own classification label (for example "Sinus Rhythm") and any logged symptoms.
+    static func electrocardiogramRecording(_ file: URL) throws -> ECGRecording {
+        try electrocardiogramRecording(String(contentsOf: file, encoding: .utf8))
+    }
+
+    static func electrocardiogramRecording(_ text: String) throws -> ECGRecording {
+        let rows = text.components(separatedBy: "\n")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         guard rows.count > 13, rows[7].contains("512 hertz"), rows[11].contains("µV"),
               let key = rows[2].split(separator: ",").dropFirst().first else { throw CocoaError(.fileReadCorruptFile) }
@@ -53,7 +71,12 @@ nonisolated enum ExportFolder {
         guard !samples.isEmpty, samples.count == lines.count, samples.allSatisfy(\.isFinite) else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        return (String(key), samples)
+        func header(_ name: String) -> String {
+            guard let row = rows.prefix(13).first(where: { $0.hasPrefix(name + ",") }) else { return "" }
+            return String(row.dropFirst(name.count + 1)).trimmingCharacters(in: CharacterSet(charactersIn: "\" "))
+        }
+        return ECGRecording(key: String(key), samples: samples,
+                            details: ECGDetails(classification: header("Classification"), symptoms: header("Symptoms")))
     }
 
     private static func requireInside(_ root: URL, _ files: [URL]) throws {
@@ -72,8 +95,13 @@ nonisolated enum ExportFolder {
     var folder: URL?
     private var task: Task<Void, Never>?
     private var container: ModelContainer?
-    private let key = "DashboardReadOnlyRoot"
-    private let importedKey = "DashboardImportedExports"
+    static let folderBookmarkKey = "DashboardReadOnlyRoot"
+    static let importedExportsKey = "DashboardImportedExports"
+    private let key = DashboardFeed.folderBookmarkKey
+    private let importedKey = DashboardFeed.importedExportsKey
+    /// Part of each remembered export fingerprint. Changing it makes every export import once
+    /// more, so records of types the previous importer skipped are added. Stored records are skipped.
+    static let importerRevision = "all-types-1"
     private static let logger = Logger(subsystem: "local.healthlab.PersonalHealthLab", category: "dashboard")
 
     func connect(_ url: URL) {
@@ -119,6 +147,7 @@ nonisolated enum ExportFolder {
             let granted = root?.startAccessingSecurityScopedResource() ?? false
             defer { if granted { root?.stopAccessingSecurityScopedResource() } }
             var ecgs: [String: [Double]] = [:]
+            var ecgDetails: [String: ECGDetails] = [:]
             var ecgFingerprint = ""
             var storeCount = -1
             while !Task.isCancelled {
@@ -128,13 +157,15 @@ nonisolated enum ExportFolder {
                         let files = try ExportFolder.electrocardiograms(root)
                         let fingerprint = try files.map(ExportFolder.fingerprint).joined(separator: "|")
                         if fingerprint != ecgFingerprint {
-                            ecgs = try await Task.detached(priority: .utility) {
+                            (ecgs, ecgDetails) = try await Task.detached(priority: .utility) {
                                 var traces: [String: [Double]] = [:]
+                                var details: [String: ECGDetails] = [:]
                                 for file in files {
-                                    let trace = try ExportFolder.electrocardiogram(file)
+                                    let trace = try ExportFolder.electrocardiogramRecording(file)
                                     traces[trace.key] = trace.samples
+                                    details[trace.key] = trace.details
                                 }
-                                return traces
+                                return (traces, details)
                             }.value
                             ecgFingerprint = fingerprint
                             storeCount = -1
@@ -148,6 +179,7 @@ nonisolated enum ExportFolder {
                         snapshot = try await Task.detached(priority: .utility) {
                             try StoreSnapshot.build(container: container, timeZone: zone, ecgs: traces)
                         }.value
+                        snapshot?.ecgDetails = ecgDetails.isEmpty ? nil : ecgDetails
                         storeCount = count
                         revision += 1
                     }
@@ -166,7 +198,7 @@ nonisolated enum ExportFolder {
     private func importChanged(_ root: URL, into container: ModelContainer) async throws {
         var done = Set(UserDefaults.standard.stringArray(forKey: importedKey) ?? [])
         for file in try ExportFolder.exports(root) {
-            let fingerprint = try ExportFolder.fingerprint(file)
+            let fingerprint = Self.importerRevision + "|" + (try ExportFolder.fingerprint(file))
             guard !done.contains(fingerprint) else { continue }
             try Task.checkCancellation()
             status = "Importing \(file.deletingLastPathComponent().lastPathComponent)…"
