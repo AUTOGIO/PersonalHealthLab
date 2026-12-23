@@ -44,4 +44,8 @@ nonisolated struct PerTypeCounts: Codable, Sendable, Equatable {
     var imported: Int = 0
     var duplicate: Int = 0
     var invalid: Int = 0
+    /// Part of `imported`: records that replace a stored version. Nil when not compared.
+    var changed: Int?
+    /// Stored records that the file no longer holds. Nil when not compared.
+    var missing: Int?
 }

@@ -142,7 +142,13 @@ private final class ImportStateBox: @unchecked Sendable {
     // Lazy-fetched from current context. Nilled on context rotation.
     nonisolated(unsafe) var _batch: ImportBatch?
     nonisolated(unsafe) var _source: Source?
+    /// Comparison keys of the records stored before this import.
     nonisolated(unsafe) var existingKeys = Set<String>()
+    /// The part of `existingKeys` that the file has not shown yet.
+    nonisolated(unsafe) var unseenKeys = Set<String>()
+    nonisolated(unsafe) var workoutKeys = Set<String>()
+    /// False when the stored records could not be read, so there is nothing to compare with.
+    nonisolated(unsafe) var canCompare = false
 
     nonisolated var batch: ImportBatch {
         if let b = _batch { return b }
@@ -193,12 +199,14 @@ private final class ImportStateBox: @unchecked Sendable {
         guard !recordBuffer.isEmpty || (isFinal && !workoutBuffer.isEmpty) else { return }
         autoreleasepool {
             for parsed in recordBuffer {
-                guard let (key, obs) = ImportWorkerActor.resolveAndMakeObservation(from: parsed) else {
+                guard let (recordKey, obs) = ImportWorkerActor.resolveAndMakeObservation(from: parsed) else {
                     invalidCount += 1
                     perType[parsed.metricID, default: PerTypeCounts()].invalid += 1
                     continue
                 }
 
+                let key = ObservationIdentity.comparisonKey(recordKey)
+                unseenKeys.remove(key)
                 if seenInFile.contains(key) || existingKeys.contains(key) {
                     duplicateCount += 1
                     perType[parsed.metricID, default: PerTypeCounts()].duplicate += 1
@@ -212,8 +220,10 @@ private final class ImportStateBox: @unchecked Sendable {
 
             if isFinal {
                 for pw in workoutBuffer {
-                    if let w = ImportWorkerActor.makeWorkout(from: pw, source: source) {
+                    if let w = ImportWorkerActor.makeWorkout(from: pw),
+                       workoutKeys.insert(ObservationIdentity.workoutKey(activityType: w.activityType, start: w.start, end: w.end)).inserted {
                         context.insert(w)
+                        w.source = source
                         workoutsImported += 1
                     }
                 }
@@ -275,7 +285,12 @@ actor ImportWorkerActor {
             var descriptor = FetchDescriptor<HealthObservation>()
             descriptor.propertiesToFetch = [\.recordKey]
             let observations = try modelContext.fetch(descriptor)
-            state.existingKeys = Set(observations.map(\.recordKey))
+            state.existingKeys = Set(observations.map { ObservationIdentity.comparisonKey($0.recordKey) })
+            state.unseenKeys = state.existingKeys
+            state.canCompare = true
+            state.workoutKeys = Set(try modelContext.fetch(FetchDescriptor<Workout>()).map {
+                ObservationIdentity.workoutKey(activityType: $0.activityType, start: $0.start, end: $0.end)
+            })
         } catch {
             Self.importLogger.error("Key preload failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -399,6 +414,9 @@ actor ImportWorkerActor {
             } else {
                 finalBatch.errorDescription = "XML parse error at line \(parser.lineNumber), column \(parser.columnNumber)"
             }
+        }
+        if status == .completed, state.canCompare {
+            ImportChanges.record(added: state.seenInFile, stored: state.existingKeys, unseen: state.unseenKeys, in: &state.perType)
         }
         finalBatch.perTypeJSON = Self.encodePerType(state.perType)
         do { try state.context.save() } catch {
@@ -543,10 +561,8 @@ actor ImportWorkerActor {
         return (key, obs)
     }
 
-    static func makeWorkout(
-        from pw: ParsedWorkout,
-        source: Source
-    ) -> Workout? {
+    /// The caller sets `source` after its repeat check. Setting it here would store the workout at once.
+    static func makeWorkout(from pw: ParsedWorkout) -> Workout? {
         guard let start = FastDateParser.parse(pw.startDateString),
               let end = FastDateParser.parse(pw.endDateString)
         else { return nil }
@@ -554,8 +570,7 @@ actor ImportWorkerActor {
             activityType: pw.activityType,
             start: start,
             end: end,
-            durationMinutes: pw.durationMinutes,
-            source: source
+            durationMinutes: pw.durationMinutes
         )
     }
 

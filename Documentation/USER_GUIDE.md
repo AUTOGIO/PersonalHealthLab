@@ -117,6 +117,8 @@ After an app update that adds record types, every export in the connected folder
 
 Open **Data Ingestion**. Choose **Import Apple Health export…** and select `export.xml`. The file is read in a streaming pass and is not copied. Watch **Read**, **Imported**, **Duplicates**, **Unsupported** and **Invalid**. **Cancel** stops a running import. **Copy summary** copies counts and timing only.
 
+Open **What changed** under an import to see each metric with differences from the records already stored. **New** counts records seen for the first time. **Changed** counts records with the same metric, source and time but a different value or recorded detail. The app keeps both versions. **Not in this export** is a running total of stored records that the file does not hold. They stay stored. A dash means that import was not compared, because it did not finish or ran before this feature. Workouts are stored once but are not listed here.
+
 **Example — second import of the FAKE Watch file.** Read 6, Imported 0, Dup 6. The store already holds those six records.
 
 Choose **Inventory types without curated charts…** to scan an XML file without importing it. The list groups identifiers that have no curated chart, with the exported unit and a count. Those types still appear in All Health Data after a real import. The scan saves nothing.

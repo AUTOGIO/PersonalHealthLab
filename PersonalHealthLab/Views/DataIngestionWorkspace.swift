@@ -126,12 +126,52 @@ struct DataIngestionWorkspace: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             }
+            changes(batch)
             HStack {
                 Button("Copy summary") { copySummary(batch) }
                     .buttonStyle(.borderless)
                     .font(.caption)
             }
             Divider()
+        }
+    }
+
+    @ViewBuilder
+    private func changes(_ batch: ImportBatch) -> some View {
+        let rows = ImportChanges.rows(perTypeJSON: batch.perTypeJSON)
+        if !rows.isEmpty {
+            DisclosureGroup("What changed") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Grid(alignment: .trailing, horizontalSpacing: 24, verticalSpacing: 4) {
+                        GridRow {
+                            Text("Metric").gridColumnAlignment(.leading)
+                            Text("New")
+                            Text("Changed")
+                            Text("Not in this export")
+                        }
+                        .foregroundStyle(.secondary)
+                        ForEach(rows) { row in
+                            GridRow {
+                                Text(MetricCatalog.displayName(row.metricID))
+                                Text("\(row.added)")
+                                Text(row.changed.map(String.init) ?? "—")
+                                Text(row.missing.map(String.init) ?? "—")
+                            }
+                        }
+                    }
+                    .monospacedDigit()
+                    Text("Compared with the records already stored. Changed means the same metric, source and time with a different value or recorded detail. The app keeps both versions. Not in this export is a running total. Those records stay stored. A dash means that import was not compared.")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 4)
+            }
+            .font(.caption)
+        } else if batch.status == .completed {
+            let compared = ImportChanges.perType(batch.perTypeJSON).values.contains { $0.missing != nil }
+            Text(compared ? "No changes from the records already stored." : "No new records.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -184,14 +224,13 @@ struct DataIngestionWorkspace: View {
         if batch.peakResidentMemoryBytes > 0 {
             lines.append("Peak memory: \(batch.peakResidentMemoryBytes / 1_048_576) MB")
         }
-        if let json = batch.perTypeJSON,
-           let data = json.data(using: .utf8),
-           let perType = try? JSONDecoder().decode([String: PerTypeCounts].self, from: data) {
+        let perType = ImportChanges.perType(batch.perTypeJSON)
+        if !perType.isEmpty {
             lines.append("")
             lines.append("Per-type counts:")
             for key in perType.keys.sorted() {
                 let c = perType[key]!
-                lines.append("  \(key): read=\(c.read) imported=\(c.imported) dup=\(c.duplicate) invalid=\(c.invalid)")
+                lines.append("  \(key): read=\(c.read) imported=\(c.imported) dup=\(c.duplicate) invalid=\(c.invalid) changed=\(c.changed.map(String.init) ?? "-") missing=\(c.missing.map(String.init) ?? "-")")
             }
         }
         let text = lines.joined(separator: "\n")
