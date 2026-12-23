@@ -16,7 +16,7 @@ Begin with the source badge, then check the date window, units and number of obs
 | What voltage did the ECG record? | 2D trace | Inspect the sample time in seconds and voltage in µV. |
 | What did the laboratory report? | Blood Tests and Lab Biomarkers | Match component, collection date and original unit against the source document. |
 
-The palette choices are Ocean, Yellow, Red, Piano Black and Green. Piano Black pairs black terminal cards and a black Metal canvas with silver marks. Ocean uses a multicolor height ramp. Other surfaces use the chosen hue with lighter upper levels. Heat scales, stage categories, orange FAKE badges and focus indicators retain their own meanings. **Red and green express a display preference only.** The UHD logo is a 6.5% opacity watermark over the workspace. It ignores pointer input and accessibility focus.
+The palette choices are Ocean, Yellow, Red, Piano Black and Green. Piano Black pairs black terminal cards and a black Metal canvas with silver marks. Ocean uses a multicolor height ramp. Other surfaces use the chosen hue with lighter upper levels. Heat scales, stage categories, orange FAKE badges and focus indicators retain their own meanings. **Red and green express a display preference only.** The GM logo is a 6.5% opacity watermark over the workspace. It ignores pointer input and accessibility focus.
 
 ## 2. Measurement and aggregation contract
 
