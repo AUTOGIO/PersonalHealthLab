@@ -5,19 +5,29 @@ struct StudyNight: Decodable, Identifiable {
     let day: String
     let anchor: String
     let values: [Double]
+    /// Word myAir shows for the mask seal. Files prepared before the import existed have none.
+    var seal: String?
     var id: String { day }
     var recorded: Bool { day == anchor }
 
+    /// Isolated sessions write to a temporary file, never to the real one.
+    static let fileURL = TestSession.isolated
+        ? URL.temporaryDirectory.appending(path:"PHL-Test-myair-" + UUID().uuidString + ".json")
+        : URL.applicationSupportDirectory.appending(path:"myair-study.json")
+
+    static func decode(_ data:Data) -> [StudyNight]? {
+        guard let nights = try? JSONDecoder().decode([Self].self,from:data),
+              nights.allSatisfy({ $0.values.count == 9 }) else { return nil }
+        return nights
+    }
+
     static func load() -> [StudyNight] {
-        if TestSession.isolated {
+        if TestSession.isolated && !FileManager.default.fileExists(atPath:fileURL.path) {
             return [StudyNight(day:"2001-01-01",anchor:"2001-01-01",values:[240,2,8,2,40,15,4,4,63]),
                     StudyNight(day:"2001-01-02",anchor:"2001-01-01",values:[250,2,8,2,41,15,4,4,64])]
         }
-        let url = URL.applicationSupportDirectory.appending(path:"myair-study.json")
-        guard let data = try? Data(contentsOf:url),
-              let nights = try? JSONDecoder().decode([Self].self,from:data),
-              nights.allSatisfy({ $0.values.count == 9 }) else { return [] }
-        return nights
+        guard let data = try? Data(contentsOf:fileURL) else { return [] }
+        return decode(data) ?? []
     }
 
     func display(_ index:Int) -> String {
@@ -32,6 +42,8 @@ struct MyAirStudy: View {
     let nights: [StudyNight]
     @State private var selected: Int?
     @Binding var fill: Bool
+    let delete: (String) -> Void
+    @State private var deleting: String?
     private let titles = ["Usage · hh:mm","Events/h","Pressure · cmH₂O","Mask on/off","Usage /70","Seal /20","Events /5","Mask /5","myAir /100"]
 
     var body: some View {
@@ -48,8 +60,12 @@ struct MyAirStudy: View {
             Text(fill ? "Mint diamonds • myAir screenshots     Orange dots • FAKE within ±10% of the nearest screenshot. Study only. Leak unavailable." : "Mint diamonds • myAir screenshots only. Select a diamond or table row to inspect a night. Leak unavailable.").font(.callout)
             if let focus {
                 let night = rows[focus]
-                Text(night.day + (night.recorded ? "  •  myAir screenshot  •  Mask seal • Adjust" : "  •  FAKE  •  Based on " + night.anchor))
-                    .foregroundStyle(night.recorded ? Color.mint : Color.orange).font(.headline)
+                let seal = night.seal ?? "Adjust" // The hand-prepared nights all read Adjust.
+                HStack {
+                    Text(night.day + (night.recorded ? "  •  myAir screenshot" + (seal.isEmpty ? "" : "  •  Mask seal • " + seal) : "  •  FAKE  •  Based on " + night.anchor))
+                        .foregroundStyle(night.recorded ? Color.mint : Color.orange).font(.headline)
+                    if night.recorded { Button("Delete night…") { deleting = night.day } }
+                }
                 Text("Points   Usage \(night.display(4))/70    Seal \(night.display(5))/20    Events \(night.display(6))/5    Mask \(night.display(7))/5    Total \(night.display(8))/100")
                 ScrollView {
                     LazyVGrid(columns:[GridItem(.adaptive(minimum:310))],spacing:12) {
@@ -95,6 +111,11 @@ struct MyAirStudy: View {
                 Text("No screenshot nights in this range. Choose 30D or longer.")
             }
         }.frame(maxHeight:.infinity,alignment:.top).onChange(of:fill) { selected = nil }
+        .confirmationDialog("Delete the myAir night \(deleting ?? "")?",isPresented:Binding(get:{ deleting != nil },set:{ if !$0 { deleting = nil } }),presenting:deleting) { day in
+            Button("Delete night",role:.destructive) { delete(day) }
+        } message: { _ in
+            Text("FAKE nights based on it are removed too. The screenshot itself is not touched.")
+        }
     }
 
     private func graph(_ rows:[StudyNight],_ metric:Int,_ focus:Int) -> some View {

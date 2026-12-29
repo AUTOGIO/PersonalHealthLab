@@ -206,7 +206,16 @@ In **CPAP Performance**, choose **Import CPAP CSV**. Confirm **Use CSV** only af
 
 ### CPAP Performance → myAir study
 
-This view appears when the app finds a local `myair-study.json` in Application Support. The file stays on this Mac. A fresh checkout opens the CSV dashboard unless a study file is present.
+This view appears when the app finds a local `myair-study.json` in Application Support. The file stays on this Mac. A fresh checkout opens the CSV dashboard until the first screenshot is saved.
+
+**Add nights from screenshots.**
+
+1. In **CPAP Performance**, choose **Import myAir screenshots…** and select up to 20 pictures of the myAir dashboard, one night each. Keep the date, the score rows and the pressure in the picture. Apple Vision reads them on this Mac.
+2. Compare every number with its picture and correct any mistake. An orange note appears when the four point scores do not add up to the total.
+3. Check the date. It is filled in only when myAir's own weekday and date are readable. If the date is covered or cropped, type the date myAir showed for that night as YYYY-MM-DD. Text typed over the picture is ignored.
+4. Tick **Reviewed** on each correct night, then choose **Save reviewed nights**. A night whose date or nine values are already saved is blocked.
+
+To fix a saved night, select it, choose **Delete night…** and import its screenshot again. FAKE nights based on it are removed too. The app stores the numbers and not the pictures, so keep the screenshots.
 
 1. Choose **30D** to start. Each range ends on the last night in the study file. **ALL** includes the entire file.
 2. Turn **Include FAKE nights** off. Mint diamonds are values transcribed from screenshots. Read the recorded count above the charts. An empty range means there were no screenshots for those dates. Try a longer range.

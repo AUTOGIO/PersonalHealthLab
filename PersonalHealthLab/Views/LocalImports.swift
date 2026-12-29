@@ -46,10 +46,30 @@ struct TherapyDashboard:View {
     @State private var confirming = false
     @State private var pending:Data?
     @State private var error = ""
+    @State private var pickingNights = false
+    @State private var nightURLs:[URL] = []
+    @State private var reviewingNights = false
+    @State private var nightMessage = ""
     var body:some View {
         let series = (try? JSONDecoder().decode([String:[String:Double]].self,from:data)) ?? [:]
         VStack(alignment:.leading) {
             HStack {
+                Button("Import myAir screenshots…") { pickingNights = true }.accessibilityIdentifier("import-myair")
+                    .fileImporter(isPresented:$pickingNights,allowedContentTypes:[.image],allowsMultipleSelection:true) { result in
+                        nightMessage = ""
+                        guard case .success(let urls) = result else { nightMessage = "File selection failed."; return }
+                        guard !urls.isEmpty else { return }
+                        nightURLs = urls
+                        reviewingNights = true
+                    }
+                    .sheet(isPresented:$reviewingNights) {
+                        MyAirReview(urls:nightURLs,existing:study) { count in
+                            study = StudyNight.load()
+                            studying = true
+                            nightMessage = "Saved \(count) reviewed night(s) on this Mac."
+                        }
+                    }
+                if !nightMessage.isEmpty { Text(nightMessage).foregroundStyle(.mint) }
                 if !study.isEmpty {
                     Picker("View",selection:$studying) {
                         Text("myAir study").tag(true)
@@ -63,7 +83,13 @@ struct TherapyDashboard:View {
                 }
             }
             if studying && !study.isEmpty {
-                MyAirStudy(nights:Array(study.suffix(timeframe.dayCount ?? study.count)),fill:$includeFake).id(timeframe.rawValue)
+                MyAirStudy(nights:Array(study.suffix(timeframe.dayCount ?? study.count)),fill:$includeFake) { day in
+                    do {
+                        try StudyNight.delete(day,from:StudyNight.fileURL)
+                        study = StudyNight.load()
+                        nightMessage = "Deleted \(day)."
+                    } catch { nightMessage = error.localizedDescription }
+                }.id(timeframe.rawValue + String(study.count))
             } else {
                 Text(TherapyFile.header).font(.caption.monospaced()).textSelection(.enabled)
                 HealthTerminal(snapshot:HealthSnapshot(series:series,ecgs:[:]),page:.therapy,timeframe:timeframe)
