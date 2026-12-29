@@ -40,6 +40,8 @@ struct StudyNight: Decodable, Identifiable {
 
 struct MyAirStudy: View {
     let nights: [StudyNight]
+    /// Every saved night, so a week is complete even when the chosen range cuts it.
+    let all: [StudyNight]
     @State private var selected: Int?
     @Binding var fill: Bool
     let delete: (String) -> Void
@@ -91,6 +93,7 @@ struct MyAirStudy: View {
                             }.padding().background(.quaternary,in:RoundedRectangle(cornerRadius:12))
                         }
                     }
+                    summary(night,recorded)
                     LazyVStack {
                         ForEach(rows.indices.reversed(),id:\.self) { i in
                             let item = rows[i]
@@ -116,6 +119,26 @@ struct MyAirStudy: View {
         } message: { _ in
             Text("FAKE nights based on it are removed too. The screenshot itself is not touched.")
         }
+    }
+
+    private func summary(_ night:StudyNight,_ recorded:[StudyNight]) -> some View {
+        VStack(alignment:.leading,spacing:6) {
+            Text("Night summary  •  " + night.day).font(.headline)
+            if night.recorded {
+                ForEach(NightSummary.sentences(for:night,among:recorded),id:\.self) { Text($0) }
+                if let week = NightSummary.week(endingOn:night,among:all) {
+                    Text("Week ending on this night").font(.headline).padding(.top,6)
+                    Text(week)
+                }
+                Text("Describes the numbers myAir showed. Not medical advice.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("This is a generated FAKE night, so it has no summary. Select a mint diamond.").foregroundStyle(.orange)
+            }
+        }
+        .textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+        .padding().frame(maxWidth:.infinity,alignment:.leading)
+        .background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.vertical,6)
+        .accessibilityElement(children:.contain).accessibilityIdentifier("night-summary")
     }
 
     private func graph(_ rows:[StudyNight],_ metric:Int,_ focus:Int) -> some View {

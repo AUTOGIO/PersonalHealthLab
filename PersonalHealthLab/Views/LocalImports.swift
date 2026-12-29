@@ -83,7 +83,7 @@ struct TherapyDashboard:View {
                 }
             }
             if studying && !study.isEmpty {
-                MyAirStudy(nights:Array(study.suffix(timeframe.dayCount ?? study.count)),fill:$includeFake) { day in
+                MyAirStudy(nights:Array(study.suffix(timeframe.dayCount ?? study.count)),all:study,fill:$includeFake) { day in
                     do {
                         try StudyNight.delete(day,from:StudyNight.fileURL)
                         study = StudyNight.load()

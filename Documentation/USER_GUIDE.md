@@ -234,6 +234,8 @@ To fix a saved night, select it, choose **Delete night…** and import its scree
 | Events /5 | Points awarded for the event rate. |
 | Mask /5 | Points awarded for mask on/off cycles. |
 
+**Night summary.** The box under the charts describes the selected night in fixed sentences: the score, where points were lost, and what myAir showed. With at least three other recorded nights in the range, it also compares the night with their average. **Week ending on this night** covers the seven calendar days up to the selected night, whatever range is chosen: how many nights were recorded, the average score, usage and events per hour, and the part that lost the most points. FAKE nights are never counted and have no summary. The text describes numbers. It does not explain causes or give medical advice.
+
 **Try this exercise.** With FAKE nights hidden, click two recorded rows in turn. Compare the four points cards before looking at the total. Then enable FAKE nights and select an orange dot. Check the source date in the heading.
 
 Generated values in this study vary by at most 10% from the closest screenshot. Small whole numbers can stay fixed because a one-unit change would exceed the limit. Switching to a different anchor can produce an abrupt step. These shapes demonstrate the interface and cannot establish a health trend. The study stays separate from CSV imports, Overview and recorded-data correlations.
