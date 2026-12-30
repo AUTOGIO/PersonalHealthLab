@@ -10,6 +10,7 @@ struct AllHealthDataView: View {
     let timeframe: Timeframe
     /// Changes when the dashboard feed rebuilds, so new imports show up.
     let revision: Int
+    var scope:StudyScope = .history
     @Environment(\.modelContext) private var modelContext
     @AppStorage("plotTheme") private var theme = PlotTheme.ocean
     @State private var summaries: [MetricSummary] = []
@@ -117,10 +118,11 @@ struct AllHealthDataView: View {
 
     private func loadSummaries() async {
         let container = modelContext.container
+        let lower = scope.lowerBound
         loading = true
         do {
             summaries = try await Task.detached(priority: .userInitiated) {
-                try MetricCatalog.summaries(container: container)
+                try MetricCatalog.summaries(container:container,starting:lower)
             }.value
             message = summaries.isEmpty ? "No imported records yet. Connect the export folder or use Data Ingestion." : ""
             if selection == nil { selection = summaries.first?.id }
@@ -136,9 +138,10 @@ struct AllHealthDataView: View {
         guard let id = selection else { return }
         let container = modelContext.container
         let calendar = Calendar.current
+        let lower = scope.lowerBound
         do {
             detail = try await Task.detached(priority: .userInitiated) {
-                try MetricCatalog.detail(container: container, metricID: id, calendar: calendar)
+                try MetricCatalog.detail(container:container,metricID:id,calendar:calendar,starting:lower)
             }.value
         } catch {
             Self.logger.error("Detail failed: \(error.localizedDescription, privacy: .public)")

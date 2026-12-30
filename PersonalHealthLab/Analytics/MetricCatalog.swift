@@ -126,11 +126,12 @@ nonisolated enum MetricCatalog {
         return ids.sorted()
     }
 
-    static func summaries(container: ModelContainer, registry: MetricRegistry = .mvp) throws -> [MetricSummary] {
+    static func summaries(container: ModelContainer, registry: MetricRegistry = .mvp, starting:Date? = nil) throws -> [MetricSummary] {
         let context = ModelContext(container)
         var result: [MetricSummary] = []
+        let lower = starting ?? .distantPast
         for id in try metricIDs(container: container) {
-            let match = #Predicate<HealthObservation> { $0.metricID == id }
+            let match = #Predicate<HealthObservation> { $0.metricID == id && $0.start >= lower }
             let count = try context.fetchCount(FetchDescriptor(predicate: match))
             guard count > 0 else { continue }
             var oldest = FetchDescriptor(predicate: match, sortBy: [SortDescriptor(\.start)])
@@ -148,10 +149,11 @@ nonisolated enum MetricCatalog {
         return result.sorted { $0.records > $1.records }
     }
 
-    static func detail(container: ModelContainer, metricID: String, calendar: Calendar) throws -> MetricDetail {
+    static func detail(container: ModelContainer, metricID: String, calendar: Calendar, starting:Date? = nil) throws -> MetricDetail {
         let context = ModelContext(container)
+        let lower = starting ?? .distantPast
         let descriptor = FetchDescriptor<HealthObservation>(
-            predicate: #Predicate { $0.metricID == metricID },
+            predicate: #Predicate { $0.metricID == metricID && $0.start >= lower },
             sortBy: [SortDescriptor(\.start)]
         )
         let samples = try context.fetch(descriptor).map {

@@ -44,3 +44,8 @@ personal_health_data/
 
 # Private illustrated guide and local screenshots
 /Documentation/screenshots_app_health/
+
+# Local repair copies and agent worktrees are never source files.
+.backups-*/
+.claude/worktrees/
+.claude/settings.local.json

@@ -31,4 +31,28 @@ import Testing
         #expect(GraphReading.correlation(0,10).contains("No linear association"))
         #expect(GraphReading.correlation(0.5,10).contains("higher Y"))
     }
+
+    @Test func plainWordsFollowTheNumbers() {
+        let day = Date(timeIntervalSince1970:0)
+        let sleep = GraphReading.daily("Sleep",[day:0],day)
+        #expect(sleep.contains("0 h"))
+        #expect(sleep.contains("clock, not a grade"))
+        let axes = ["Sleep","HRV","Pulse"]
+        let maps = [[day:5.0],[day:22.0],[day:60.0]]
+        let surface = GraphReading.surface(axes,[day],maps)
+        #expect(surface.contains("Only points"))
+        #expect(surface.contains("smoothed guess"))
+        let correlation = GraphReading.correlation(nil,2)
+        #expect(correlation.contains("at least three"))
+        #expect(correlation.contains("Suppose you lay"))
+        let unknown = GraphReading.daily("Glucose",[day:1],day)
+        #expect(unknown.contains("not a zero"))
+        for note in [FeynmanNotes.metric("Sleep"), FeynmanNotes.metric("HRV"), FeynmanNotes.chart(.correlation), FeynmanNotes.chart(.landscape)] {
+            let lower = note.lowercased()
+            #expect(!lower.contains("diagnos"))
+            #expect(!lower.contains("treatment"))
+            #expect(!lower.contains("normal range"))
+            #expect(!lower.contains("you should"))
+        }
+    }
 }

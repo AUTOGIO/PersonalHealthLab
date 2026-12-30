@@ -77,6 +77,26 @@ import Testing
         nights = try #require(StudyNight.decode(Data(contentsOf:url)))
         #expect(nights.map(\.day) == ["2001-01-02"])
     }
+    @Test func missingSealNeverBecomesAnAssessment() {
+        let row = [240.0,2,8,2,40,15,4,4,63]
+        for missing: String? in [nil,"","  \n"] {
+            let night = StudyNight(day:"2001-01-01",anchor:"2001-01-01",values:row,seal:missing)
+            #expect(night.sealDisplay == "Unknown (not recorded)")
+        }
+        let recorded = StudyNight(day:"2001-01-01",anchor:"2001-01-01",values:row,seal:" Adjust ")
+        #expect(recorded.sealDisplay == "Adjust")
+    }
+
+    @Test func rangeUsesCalendarDaysInsteadOfRowCount() {
+        let nights = ["2001-01-01","2001-02-01","2001-02-02","2001-02-25","2001-02-26","2001-03-04"].map {
+            StudyNight(day:$0,anchor:$0,values:[240,2,8,2,40,15,4,4,63])
+        }
+        #expect(StudyNight.inRange(nights,days:7).map(\.day) == ["2001-02-26","2001-03-04"])
+        #expect(StudyNight.inRange(nights,days:30).map(\.day) == ["2001-02-25","2001-02-26","2001-03-04"])
+        #expect(StudyNight.inRange(Array(nights.reversed()),days:nil).map(\.day) == nights.map(\.day))
+        #expect(StudyNight.inRange([],days:7).isEmpty)
+    }
+
     @Test func unreadableFileIsNeverOverwritten() throws {
         let url = file()
         defer { try? FileManager.default.removeItem(at:url) }

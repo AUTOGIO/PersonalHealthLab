@@ -5,6 +5,7 @@ import Observation
 import SwiftData
 
 nonisolated enum Workspace: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case study
     case overview
     case sleep
     case cardio
@@ -25,6 +26,7 @@ nonisolated enum Workspace: String, CaseIterable, Identifiable, Hashable, Sendab
 
     var title: String {
         switch self {
+        case .study: "2027 Study"
         case .overview: "Overview Terminal"
         case .sleep: "Sleep & Recovery"
         case .cardio: "Cardio & HRV"
@@ -45,6 +47,7 @@ nonisolated enum Workspace: String, CaseIterable, Identifiable, Hashable, Sendab
 
     var symbolName: String {
         switch self {
+        case .study: "chart.xyaxis.line"
         case .overview: "square.grid.2x2"
         case .sleep: "bed.double"
         case .cardio: "heart"
@@ -83,7 +86,7 @@ nonisolated enum DatasetFilter: String, CaseIterable, Identifiable, Hashable, Se
 @Observable
 @MainActor
 final class AppState {
-    var workspace: Workspace = Workspace(rawValue: ProcessInfo.processInfo.environment["PHL_WORKSPACE"] ?? "") ?? .overview
+    var workspace: Workspace = Workspace(rawValue: ProcessInfo.processInfo.environment["PHL_WORKSPACE"] ?? "") ?? .study
     var timeframe: Timeframe = .thirtyDays
     var dataset: DatasetFilter = .combined
     var inspectorPresented = false

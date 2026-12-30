@@ -10,9 +10,24 @@ Dashboard review, 2026-12-20. History of Phases 0 and 1: [Archive/PROJECT_HISTOR
 - Named dashboards keep their primary charts and add a **More series** block for the matching extra types. Overview can pick any stored series. Correlation pair pickers and 3D axis pickers can use any snapshot series. The correlation matrix and terrain stay on HRV, Sleep, Pulse, SpO₂, REM and Exercise.
 - Sleep is split at local noon and stages are reconciled in `Analytics/ReviewMath`, with a Conflict series for disagreeing stages.
 - Descriptive statistics (summary, Pearson r on shared days, the 28-day baseline) live in `Analytics/HealthStatistics` on Accelerate, with known-answer tests.
-- CPAP shows imported nightly CSV values, or labeled examples until a CSV is imported. An optional local myAir study is read from `myair-study.json`.
+- CPAP shows imported nightly CSV values. Empty CPAP charts stay blank until a CSV is imported. An optional local myAir study is read from `myair-study.json` and opens on recorded nights only. Its ranges count calendar days; gaps stay missing, and an absent mask-seal word is labeled Unknown (not recorded).
 - **Copy daily table for Excel** in the status menu copies one row per day and one column per metric to the clipboard as tab-separated text. It goes to the clipboard because the sandbox keeps user-selected files read-only. The table includes every snapshot series.
-- macOS arm64 test run on 2026-12-20 passed. PersonalHealthLabTests passed 89 Swift Testing tests across 14 suites and 2 XCTest benchmarks (91 tests total). DashboardNavigationTests last passed both navigation and evidence checks in the 2026-12-19 interactive Mac session. If XCTest times out enabling automation, unlock the Mac, respond to the macOS automation prompt and rerun the suite with a single runner.
+- macOS arm64 test run on 2026-12-21 passed. PersonalHealthLabTests passed 101 Swift Testing tests and 2 XCTest benchmarks (103 tests total). DashboardNavigationTests passed both navigation and evidence checks in the 2026-12-21 interactive Mac session. If XCTest times out enabling automation, unlock the Mac, respond to the macOS automation prompt and rerun the suite with a single runner.
+
+## 2026-12-30 corrective verification
+
+- Corrected the myAir study's date-range selection to use inclusive calendar days even with sparse screenshots. Existing recorded and FAKE labels remain unchanged.
+- Corrected missing mask-seal words to show Unknown (not recorded); no saved values are changed.
+- Owner-requested ECG context labels and group filters separate Resting from Post-exercise recordings, with explicit Unlabelled state and no inference. Subsequent full macOS arm64 run passed 116 Swift Testing cases plus 2 XCTest benchmarks, including label round-trip, filtering, new-import default and correction.
+- Full macOS arm64 unit run passed: 115 Swift Testing cases and 2 XCTest benchmarks (117 total). Includes regression tests for sparse dates, missing seal labels, and a synthetic SwiftData folder copy/restore with stored records and explicit unavailable/zero values preserved.
+- Build and installed app signature verified. This does not close the full Phase 3–5 acceptance gate or prove restoration of preferences/external files.
+
+## 2027 Study workspace (2026-12-30)
+
+- Owner-approved native study home, date isolation across recorded analytical workspaces, separate history scope, and user-controlled AI report preview.
+- Existing raw records, local store and research dashboards retained. Lab record management and import history remain full-history.
+- External AI report is intentionally user-reviewed and copied to a provider manually; direct API integration is a separate future decision. No clinical inference.
+- Verification: full macOS arm64 test suite passed (120 Swift Testing cases, two XCTest import benchmarks and one visual-render test). Final branded synthetic visual render and dedicated UI test for the scope switch and AI report preview passed. Signed app installed and reopened in Study; existing export bookmark and import fingerprints retained.
 
 ## Track A — MVP gate pending owner review
 

@@ -21,6 +21,7 @@ struct LabOrder: Decodable {
 }
 
 struct BloodTestsView:View {
+    var scope:StudyScope = .history
     @AppStorage("plotTheme") private var theme = PlotTheme.ocean
 
     @Query(sort: \LabResult.collectedAt,order:.reverse) private var results:[LabResult]
@@ -56,7 +57,7 @@ struct BloodTestsView:View {
     }
     private var groups:[String] { Set(rows.map(label)).sorted() }
     private var active:String { groups.contains(series) ? series : groups.first ?? "" }
-    private var points:[LabResult] { rows.filter { label($0) == active }.reversed() }
+    private var points:[LabResult] { rows.filter { label($0) == active && scope.includes(LocalDay.key($0.collectedAt)) }.reversed() }
     private var panel:Bool { ["40304361","40301397"].contains(code) }
     private var cleaned:String { component.trimmingCharacters(in:.whitespacesAndNewlines) }
     private var units:String { unit.trimmingCharacters(in:.whitespacesAndNewlines) }
@@ -160,13 +161,14 @@ struct BloodTestsView:View {
     }
     private var history:some View {
         VStack(alignment:.leading,spacing:12) {
+            Text("Trend: "+scope.rawValue+" • Record history remains available below.").font(.caption).foregroundStyle(.secondary)
             Picker("Trend",selection:Binding(get:{ active },set:{ series = $0; cursor = nil })) {
                 ForEach(groups,id:\.self) { Text($0).tag($0) }
             }
             GraphExplanation(active) {
                 let numeric = points.compactMap(\.value)
                 return "Read collection dates across and the saved result vertically. Each dot is a result. Lines connect visits and do not fill missing dates.\n\n" +
-                    GraphReading.stats(numeric,points.first?.unit ?? "")
+                    GraphReading.stats(numeric,points.first?.unit ?? "") + "\n\n" + FeynmanNotes.chart(.lab)
             }
             ChartGuide("Collection date runs left to right. Height is the saved value for the selected component and unit.")
             Chart(points) { r in

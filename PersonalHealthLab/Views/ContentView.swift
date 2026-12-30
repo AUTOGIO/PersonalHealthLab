@@ -12,6 +12,7 @@ struct ContentView: View {
     @AppStorage("dashboardTextPercent") private var textPercent = 100
     @AppStorage("plotTheme") private var theme = PlotTheme.ocean
     @AppStorage("showChartGuide") private var showGuide = true
+    @AppStorage("studyScope-v1") private var studyScope:StudyScope = TestSession.isolated ? .history : .study2027
     @State private var testing = false
     private var hostedUnitTests:Bool {
         ProcessInfo.processInfo.environment["PHL_WORKSPACE"] == nil && Bundle.allBundles.contains(where: { $0.bundleURL.lastPathComponent == "PersonalHealthLabTests.xctest" })
@@ -37,7 +38,7 @@ struct ContentView: View {
                     GeometryReader { geo in
                         Image("DashboardLogo").resizable().scaledToFit()
                             .frame(width:geo.size.width,height:geo.size.height)
-                            .opacity(appState.workspace == .space ? 0.015 : 0.065)
+                            .opacity(appState.workspace == .space ? 0.015 : (appState.workspace == .study ? 0.04 : 0.075))
                     }.allowsHitTesting(false).accessibilityHidden(true)
                 }
                 .navigationTitle(appState.workspace.title)
@@ -81,6 +82,9 @@ struct ContentView: View {
                 .accessibilityLabel("Timeframe")
                 }
 
+                Picker("Scope",selection:$studyScope) {
+                    ForEach(StudyScope.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.menu).accessibilityIdentifier("data-study-scope")
                 Menu(feed.status) {
                     Button("Connect personal_health_data folder…") { feed.picking = true }
                     Button("Start empty test session…") { testing = true }
@@ -90,12 +94,12 @@ struct ContentView: View {
                         // user-selected files read-only, so the export goes to the clipboard.
                         guard let snapshot = feed.snapshot else { return }
                         NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(DailyTable.make(snapshot, decimal: Locale.current.decimalSeparator ?? "."), forType: .string)
+                        NSPasteboard.general.setString(DailyTable.make(studyScope.snapshot(snapshot), decimal: Locale.current.decimalSeparator ?? "."), forType: .string)
                     }
                     .disabled(feed.snapshot == nil)
                     if feed.folder != nil { Button("Disconnect folder") { feed.disconnect() } }
                 }
-                if appState.workspace == .overview {
+                if appState.workspace == .overview && studyScope == .history {
                     Toggle("Terminal", isOn: $useSnapshot)
                 }
             }
@@ -120,27 +124,32 @@ struct ContentView: View {
     @ViewBuilder
     private var detail: some View {
         switch appState.workspace {
-        case .overview where !useSnapshot:
+        case .study:
+            StudyDashboard(snapshot:feed.snapshot ?? HealthSnapshot(series:[:],ecgs:[:]),scope:$studyScope,timeframe:appState.timeframe,feedStatus:feed.status)
+        case .overview where !useSnapshot && studyScope == .history:
             OverviewWorkspace()
         case .therapy:
-            TherapyDashboard(timeframe:appState.timeframe)
+            TherapyDashboard(timeframe:appState.timeframe,scope:studyScope).id(studyScope.rawValue)
         case .overview, .sleep, .cardio, .correlation, .respiratory, .training, .ecg, .space:
             if let snapshot = feed.snapshot {
-                HealthTerminal(snapshot: snapshot, page: appState.workspace, timeframe: appState.timeframe)
-                    .id(appState.workspace.rawValue + appState.timeframe.rawValue + String(feed.revision))
-            } else if appState.workspace == .overview {
-                OverviewWorkspace()
+                let scoped = studyScope.snapshot(snapshot)
+                if studyScope == .study2027 && scoped.series.isEmpty && appState.workspace != .ecg {
+                    ContentUnavailableView("No observations in the 2027 study",systemImage:"calendar.badge.clock",description:Text("The study begins January 1. Choose All history in Scope to explore earlier records."))
+                } else {
+                    HealthTerminal(snapshot:scoped,page:appState.workspace,timeframe:appState.timeframe,scope:studyScope)
+                        .id(appState.workspace.rawValue + appState.timeframe.rawValue + studyScope.rawValue + String(feed.revision))
+                }
             } else {
                 ContentUnavailableView("No imported data yet", systemImage: "externaldrive", description: Text("Connect the export folder or import a file in Data Ingestion."))
             }
         case .labs:
-            BiomarkerDashboard()
+            BiomarkerDashboard(scope:studyScope).id(studyScope.rawValue)
         case .blood:
-            BloodTestsView()
+            BloodTestsView(scope:studyScope)
         case .ingestion:
             DataIngestionWorkspace()
         case .alldata:
-            AllHealthDataView(timeframe: appState.timeframe, revision: feed.revision)
+            AllHealthDataView(timeframe:appState.timeframe,revision:feed.revision,scope:studyScope).id(studyScope.rawValue)
         case .library:
             MetricLibraryView()
         case .settings:

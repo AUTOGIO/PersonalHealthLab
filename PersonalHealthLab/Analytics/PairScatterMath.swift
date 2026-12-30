@@ -56,7 +56,9 @@ nonisolated enum PairScatterMath {
             "Pearson r is the linear association. Spearman ρ is the rank association. A line, when shown, is the least-squares fit through the plotted points. Association does not establish cause.",
             "Hide sleep < 3 h drops days under 3 hours from these 2D charts only."
         ]
-        guard names.count == 3, series.count == 3 else { return sections.joined(separator: "\n\n") }
+        guard names.count == 3, series.count == 3 else {
+            return sections.joined(separator: "\n\n") + "\n\n" + FeynmanNotes.chart(.pairs)
+        }
         for (x, y, color) in [(0, 1, 2), (0, 2, 1), (1, 2, 0)] {
             var xs = [Double]()
             var ys = [Double]()
@@ -68,7 +70,7 @@ nonisolated enum PairScatterMath {
             }
             sections.append(axis(names[x], units) + " vs " + axis(names[y], units) + " • color " + axis(names[color], units) + "\nn = \(xs.count) • " + association(xs, ys))
         }
-        return sections.joined(separator: "\n\n")
+        return sections.joined(separator: "\n\n") + "\n\n" + FeynmanNotes.chart(.pairs)
     }
 
     static func decimal(_ value: Double) -> String {

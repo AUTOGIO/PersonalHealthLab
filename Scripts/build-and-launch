@@ -1,14 +1,14 @@
 #!/bin/zsh
 # Build the latest PersonalHealthLab from this checkout, install it in
-# ~/Applications when it changed, then open it with Scripts/launch-app.
-# Used by the one-click "Health Lab Launcher" app (Scripts/install-launcher).
+# ~/Applications/my-apps when it changed, then open it with Scripts/launch-app.
+# Used by the one-click "PersonalHealthLab Dev Build" app (Scripts/install-launcher).
 # On a failed build the installed copy stays as it was and this exits 1
 # with the compiler errors on stderr.
 set -u
 
 SCRIPTS=${0:A:h}
 REPO=${SCRIPTS:h}
-INSTALLED="$HOME/Applications/PersonalHealthLab.app"
+INSTALLED="$HOME/Applications/my-apps/PersonalHealthLab.app"
 DERIVED="$HOME/Library/Developer/PersonalHealthLab/LauncherDerivedData"
 LOG_DIR="$HOME/Library/Logs/PersonalHealthLab"
 LOG="$LOG_DIR/launcher-build.log"
@@ -37,7 +37,7 @@ if [[ ! -d "$INSTALLED" ]] || ! /usr/bin/diff -rq "$BUILT" "$INSTALLED" >/dev/nu
         /usr/bin/pgrep -qf "$INSTALLED/Contents/MacOS/" || break
         sleep 0.5
     done
-    STAGE=$(/usr/bin/mktemp -d "$HOME/Applications/.PHL-launcher.XXXXXX")
+    STAGE=$(/usr/bin/mktemp -d "$HOME/Applications/my-apps/.PHL-launcher.XXXXXX")
     /usr/bin/ditto "$BUILT" "$STAGE/PersonalHealthLab.app" || { echo "Could not copy the new build." >&2; exit 1; }
     [[ -d "$INSTALLED" ]] && /bin/mv "$INSTALLED" "$STAGE/previous.app"
     /bin/mv "$STAGE/PersonalHealthLab.app" "$INSTALLED"

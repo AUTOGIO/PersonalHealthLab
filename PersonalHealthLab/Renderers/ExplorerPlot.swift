@@ -19,7 +19,7 @@ struct ExplorerData {
     }
     static func number(_ v:Float) -> String { v.formatted(.number.precision(.fractionLength(0...2))) }
     var explanation:String {
-        guard let first = days.first, let last = days.last else { return "No shared days." }
+        guard let first = days.first, let last = days.last else { return "No shared days.\n\n" + FeynmanNotes.chart(.landscape) }
         var lines = [(fake ? "FAKE • Synthetic examples only. " : "") + "\(days.count) matched days from \(first.formatted(date:.abbreviated,time:.omitted)) to \(last.formatted(date:.abbreviated,time:.omitted)). Each white square represents one day. Orange marks your selection."]
         for i in 0..<3 {
             let v = samples.map { $0[i] }
@@ -33,6 +33,7 @@ struct ExplorerData {
             lines.append(line)
         }
         lines.append("Move across X and Y to compare combinations. Height and color show \(names[2]). The mesh estimates between and beyond observations. Faded areas have fewer nearby samples. Points shows the inputs alone. These comparisons do not establish cause.")
+        lines.append(FeynmanNotes.chart(.landscape))
         return lines.joined(separator:"\n\n")
     }
     // Count days per normalized XY cell, including repeated coordinates.

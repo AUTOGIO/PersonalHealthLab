@@ -4,6 +4,10 @@
 
 This report describes how a recorded sample becomes a plotted mark. It covers the main Xcode target. The separate FAKE Lab Practice bundle is a snapshot of an earlier build. All numerical examples below are illustrative.
 
+## 2027 Study overview
+
+The study home uses native Swift Charts with real daily values only. Separate points and contiguous line segments do not bridge absent calendar days. The dashed rule is the mean of observed days, not a clinical threshold. Coverage is displayed with count and window length. The personal baseline counts preceding observed days within the selected study scope and does not use pre-study observations. CSV and myAir sources are deliberately separate; generated myAir nights are excluded. The user may switch to all-history scope; the existing Metal 3D Explorer and correlation tools use the same scope.
+
 ## 1. Reading a chart
 
 Begin with the source badge, then check the date window, units and number of observations. Select the information button in the toolbar to show or hide explanatory text above the plots. The palette menu changes the display without recalculating a measurement. The app remembers both choices in user defaults.
@@ -16,7 +20,7 @@ Begin with the source badge, then check the date window, units and number of obs
 | What voltage did the ECG record? | 2D trace | Inspect the sample time in seconds and voltage in µV. |
 | What did the laboratory report? | Blood Tests and Lab Biomarkers | Match component, collection date and original unit against the source document. |
 
-The palette choices are Ocean, Yellow, Red, Piano Black and Green. Piano Black pairs black terminal cards and a black Metal canvas with silver marks. Ocean uses a multicolor height ramp. Other surfaces use the chosen hue with lighter upper levels. Heat scales, stage categories, orange FAKE badges and focus indicators retain their own meanings. **Red and green express a display preference only.** The GM logo is a 6.5% opacity watermark over the workspace. It ignores pointer input and accessibility focus.
+The palette choices are Ocean, Yellow, Red, Piano Black and Green. Piano Black pairs black terminal cards and a black Metal canvas with silver marks. Ocean uses a multicolor height ramp. Other surfaces use the chosen hue with lighter upper levels. Heat scales, stage categories, orange FAKE badges and focus indicators retain their own meanings. **Red and green express a display preference only.** The owner-supplied Giovannini Mare navy 3D logo is the workspace watermark, with lower opacity on analytical and Metal surfaces. The Study hero uses the same mark as a more visible branded backdrop. It ignores pointer input and accessibility focus.
 
 ## 2. Measurement and aggregation contract
 
@@ -29,13 +33,13 @@ The terminal reads a dated snapshot. The inspector, daily records and exported D
 | Cardio | Pulse and resting rate in bpm, HRV in ms, mass in kg, systolic and diastolic readings in mmHg | HRV is the recorded SDNN measurement. Its daily mean is different from computing an SD across daily pulse values. |
 | Respiratory | SpO₂ in %, respiratory rate in breaths/min, estimated breathing disturbances in events/h | The disturbance series follows the numeric mean rule. The chart does not accumulate a nightly event total. |
 | Training | Exercise in min, pulse in bpm, HRV in ms, power in W, estimated VO₂ max in mL/kg/min | Power shows the mean of recorded samples. It does not integrate energy. |
-| Therapy | Usage in h, AHI in events/h, pressure in cmH₂O, leak in L/min | Daily CSV values when imported. Otherwise the app displays labeled generated examples. |
+| Therapy | Usage in h, AHI in events/h, pressure in cmH₂O, leak in L/min | Daily CSV values when imported. Empty charts stay blank until a CSV is imported. |
 | ECG | Lead I voltage in µV and elapsed seconds | One recording at a time. Sample count divided by 512 gives duration in seconds. |
 | Blood Tests and Lab Biomarkers | Saved assay or panel component and its reported unit | Each observation is tied to a collection date. Unit strings define separate series. |
 
 **Sleep bucketing.** Split asleep records at local noon using the calendar. Each bucket ends at noon on its labeled date. Sweep unique start and end times as half-open intervals. Generic asleep labels yield to a specific stage. Concurrent distinct specific labels produce Conflict. The sum of disjoint stages including Conflict and Unspecified equals the union of recorded sleep. Awake intervals do not add asleep time. This reconciles reported asleep stages without establishing which device was correct.
 
-**Missingness.** The terminal splits trend lines at gaps longer than a calendar day. A valid zero is a measurement. Some empty cards show labeled random previews. These examples cannot establish a personal baseline. The inspector's trailing window includes the previous 28 calendar days and excludes the selected day. It counts available days. Sample standard deviation divides the sum of squared deviations by n − 1 and requires two values.
+**Missingness.** The terminal splits trend lines at gaps longer than a calendar day. A valid zero is a measurement. Empty cards stay blank. They do not fill with generated previews. The inspector's trailing window includes the previous 28 calendar days and excludes the selected day. It counts available days. Sample standard deviation divides the sum of squared deviations by n − 1 and requires two values.
 
 ## 3. Chart inventory and interaction
 
@@ -90,7 +94,7 @@ Vision recognizes document text. The review step lets the user correct the test,
 
 Series are keyed by analyte and unit, sorted by collection time and filtered relative to the latest saved collection across the dashboard. Drag snaps to the closest visible reading. Lines join visits and supply no intermediate measurements. Select ALL when an older series falls outside a recent window. Two records with the same timestamp can overlap.
 
-A missing order code produces eight deterministic example points in a unitless demo index. Once that code has a saved result, the example disappears. A partially entered panel can still lack components. A code with older results outside the selected period shows an empty state. Keep the synthetic PDF in the separate practice app. The primary app persists saved imports.
+A missing order code stays hidden until **Show FAKE previews** is on. That switch then draws eight deterministic example points in a unitless demo index. Once that code has a saved result, the example is unused. A partially entered panel can still lack components. A code with older results outside the selected period shows an empty state. Keep the synthetic PDF in the separate practice app. The primary app persists saved imports.
 
 ## 4. Implementation and verification
 

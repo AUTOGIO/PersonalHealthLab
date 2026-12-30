@@ -53,7 +53,7 @@ Section 12 names each deliverable. The plan supplies a formal acceptance checkli
 - [ ] Verify two to four resizable panes with aligned time axes, trailing value axes, linked scrubbing, panning and sortable tables. Exercise the viewport host independently of later renderer expansion (§§7.2–7.4, 12).
 - [ ] Check keyboard stepping, workspace and inspector shortcuts, and accessible chart feedback. Confirm observed points remain distinct from estimates and retain a usable 2D view (§7).
 - [ ] Verify hover definitions and the inspector against the registry for each metric. Include units, source, formula where applicable, interpretation, baseline, reference context, limitations, references and validation status (§8).
-- [ ] Demonstrate local backup and restoration using synthetic data. Attach unit, import benchmark, desktop UI and GPU profiling evidence (§10).
+- [ ] Demonstrate local backup and restoration using synthetic data. Attach unit, import benchmark, desktop UI and GPU profiling evidence (§10). Synthetic SwiftData directory backup and restore passed on 2026-12-30; preference and external-file restoration and the remaining acceptance evidence are not yet closed.
 - [ ] Record the owner’s Phase 3–5 decisions before opening post-MVP work (§12).
 
 **Evidence and owner decision** — Pending review.

@@ -21,6 +21,10 @@ Open a recorded dashboard and choose **Data quality & analysis**. Start with cov
 | 13 Explorer | Select axes, rotate Points, then compare the fitted surface. | Click a white marker for the recorded combination. |
 | 14 Ingestion | Read supported records, inserted rows, duplicates and skipped types separately. | Run the unsupported inventory to identify unmapped units and types. |
 
+## Study scope
+
+Select 2027 Study or All history from the app's Scope control. Earlier records remain intact; the study scope excludes them from charts, paired dates, rolling averages, baseline and copied daily tables. Missing values stay missing. The study's AI report presents selected-window observed-day summaries and descriptive shared-day counts; it is reviewed and explicitly copied by the owner.
+
 ## Data quality
 
 **Coverage** counts dates present per metric divided by the number of calendar days from the later of the window start and the earliest snapshot date through the latest date, inclusive. Calendar coverage does not measure recording duration within each day. The displayed percentage rounds to the nearest whole percent, with halfway values rounded up. For example, 2 of 3 days displays 67% and 1 of 8 displays 13%. Previews are excluded.
@@ -53,11 +57,14 @@ date,usage_h,ahi_events_h,pressure_cmH2O,leak_L_min
 
 Use YYYY-MM-DD dates, decimal points, hours from zero through 24, nonnegative finite values and unique dates. Keep a consistent pressure and leak statistic across nights. Do not fill missing measurements with invented zeros. The importer requires all four fields. A proprietary device archive, PDF or raw SD card requires conversion outside this importer.
 
-In **CPAP Performance**, choose **Import CPAP CSV**. Confirm replacement only after checking the file. This replaces the previous CPAP series. Keep the source CSV for recovery. The CPAP dashboard ends at its own latest date. Overview filters CPAP to the Apple Health window. Preview data is labeled and remains separate. CPAP data, note text and copied reference intervals use local app preferences. They are independent of the temporary XML test session.
+In **CPAP Performance**, choose **Import CPAP CSV**. Confirm replacement only after checking the file. This replaces the previous CPAP series. Keep the source CSV for recovery. The CPAP dashboard ends at its own latest date. Overview filters CPAP to the Apple Health window. Empty CPAP charts stay blank until a CSV is imported. CPAP data, note text and copied reference intervals use local app preferences. They are independent of the temporary XML test session.
+
+The myAir screenshot study counts calendar days back from the last date in its file, not the number of screenshots. Missing nights remain absent. A missing mask-seal word is displayed as Unknown (not recorded); the recorded seal points remain unchanged.
 
 ## Interactions and personal context
 
 - **3D selection** uses the current camera to project normalized inputs onto the screen. A click selects the nearest projected marker within 16 points on a dated Metal cloud. Rotate if two markers overlap. The displayed values use their original units. The terrain and ECG strips do not encode a calendar day per vertex.
+- **ECG Studio context** filters user-labelled Resting, Post-exercise and Unlabelled recordings. Labels are separate from the Watch classification and persist locally by recording key. No context is inferred.
 - **ECG Studio → Align candidate R peaks** takes the absolute difference from a moving baseline, finds local maxima above the recording’s 95th percentile of excursion strength, and keeps the stronger nearby candidate within 150 samples. Each eligible segment covers ±128 samples, or ±250 ms. The overlay subsamples every fourth value. Peaks near the ends are excluded. This is an experimental alignment aid. Motion, inversion and broad complexes can cause false or missed detections. No rhythm classification is performed.
 - **Lab Biomarkers → Lab reference interval** appears on saved results. Select the result and copy the lab’s text, including one-sided limits. It is keyed by analyte, unit and timestamp. It is not inferred or converted. Changing those identifiers requires re-entry. Clear the text and save to remove it.
 - **Calendar notes** attaches text to a local date. Save the note, then inspect the yellow rule on recorded individual trends for that day. Choose the date to read its note. A note cannot create an observation. Clear and save to remove.

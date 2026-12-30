@@ -30,6 +30,30 @@ struct StudyNight: Decodable, Identifiable {
         return decode(data) ?? []
     }
 
+    /// The source word is optional; a missing value is never a seal assessment.
+    var sealDisplay: String {
+        let word = seal?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
+        return word.isEmpty ? "Unknown (not recorded)" : word
+    }
+
+    /// Inclusive calendar window ending on the last date in the study, not the last N rows.
+    static func inRange(_ nights:[StudyNight], days:Int?) -> [StudyNight] {
+        let ordered = nights.sorted { $0.day < $1.day }
+        guard let days else { return ordered }
+        guard days > 0, let end = ordered.last?.day else { return [] }
+        var calendar = Calendar(identifier:.gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT:0)!
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.locale = Locale(identifier:"en_US_POSIX")
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard let last = formatter.date(from:end), formatter.string(from:last) == end,
+              let first = calendar.date(byAdding:.day,value:1-days,to:last) else { return [] }
+        let start = formatter.string(from:first)
+        return ordered.filter { $0.day >= start && $0.day <= end }
+    }
+
     func display(_ index:Int) -> String {
         let n = values[index]
         if index == 0 { return String(format:"%02d:%02d",Int(n)/60,Int(n)%60) }
@@ -44,6 +68,7 @@ struct MyAirStudy: View {
     let all: [StudyNight]
     @State private var selected: Int?
     @Binding var fill: Bool
+    var allowFake = true
     let delete: (String) -> Void
     @State private var deleting: String?
     private let titles = ["Usage · hh:mm","Events/h","Pressure · cmH₂O","Mask on/off","Usage /70","Seal /20","Events /5","Mask /5","myAir /100"]
@@ -55,16 +80,15 @@ struct MyAirStudy: View {
         VStack(alignment:.leading,spacing:10) {
             HStack {
                 Text("myAir study").font(.title2.bold()).accessibilityIdentifier("source-therapy")
-                Toggle("Include FAKE nights",isOn:$fill).toggleStyle(.switch).accessibilityIdentifier("study-fill")
+                if allowFake { Toggle("Include FAKE nights",isOn:$fill).toggleStyle(.switch).accessibilityIdentifier("study-fill") }
                 Spacer()
                 Text("\(recorded.count) recorded • \(rows.count-recorded.count) FAKE").foregroundStyle(fill ? Color.orange : Color.mint).accessibilityIdentifier(fill ? "study-mixed" : "study-recorded")
             }
             Text(fill ? "Mint diamonds • myAir screenshots     Orange dots • FAKE within ±10% of the nearest screenshot. Study only. Leak unavailable." : "Mint diamonds • myAir screenshots only. Select a diamond or table row to inspect a night. Leak unavailable.").font(.callout)
             if let focus {
                 let night = rows[focus]
-                let seal = night.seal ?? "Adjust" // The hand-prepared nights all read Adjust.
                 HStack {
-                    Text(night.day + (night.recorded ? "  •  myAir screenshot" + (seal.isEmpty ? "" : "  •  Mask seal • " + seal) : "  •  FAKE  •  Based on " + night.anchor))
+                    Text(night.day + (night.recorded ? "  •  myAir screenshot" + "  •  Mask seal • " + night.sealDisplay : "  •  FAKE  •  Based on " + night.anchor))
                         .foregroundStyle(night.recorded ? Color.mint : Color.orange).font(.headline)
                     if night.recorded { Button("Delete night…") { deleting = night.day } }
                 }
@@ -87,7 +111,7 @@ struct MyAirStudy: View {
                                     return guide + " Nights run left to right in display order. Mint diamonds mark source nights.\n\nSource nights only • " +
                                         GraphReading.stats(measurements,unit) +
                                         (extras > 0 ? "\n\(extras) orange FAKE nights are excluded from the summary." : "") +
-                                        "\n\nSelected • \(night.day) • " + (night.recorded ? "Source " : "FAKE ") + night.display(metric)
+                                        "\n\nSelected • \(night.day) • " + (night.recorded ? "Source " : "FAKE ") + night.display(metric) + "\n\n" + FeynmanNotes.metric(titles[metric])
                                 }
                                 graph(rows,metric,focus)
                             }.padding().background(.quaternary,in:RoundedRectangle(cornerRadius:12))
