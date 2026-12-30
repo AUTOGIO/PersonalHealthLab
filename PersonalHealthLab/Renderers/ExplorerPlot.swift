@@ -52,6 +52,9 @@ struct ExplorerPlot:View {
     let data:ExplorerData
     let selected:Int?
     let pick:(Int)->Void
+    var plotHeight:CGFloat = 490
+    var showMeshDetail = false
+    @State private var meshDetail = 47
     @AppStorage("plotTheme") private var theme = PlotTheme.ocean
     @State private var mode = 0
     @State private var yaw = 0.68
@@ -88,6 +91,16 @@ struct ExplorerPlot:View {
                         }.padding(22).frame(width:480)
                     }
             }.frame(maxWidth:540)
+            if showMeshDetail {
+                HStack {
+                    Picker("Mesh detail",selection:$meshDetail) {
+                        Text("48 × 48").tag(47)
+                        Text("72 × 72").tag(71)
+                        Text("96 × 96").tag(95)
+                    }.pickerStyle(.segmented).frame(maxWidth:260).accessibilityIdentifier("research-mesh-detail")
+                    Text("Mesh detail only · recorded points stay unchanged").font(.caption).foregroundStyle(.secondary)
+                }
+            }
             HStack {
                 Button("Top") { camera(0,.pi/2) }
                 Button("Front") { camera(0,0) }
@@ -113,7 +126,7 @@ struct ExplorerPlot:View {
                     let b = tilt+drag.height/125
                     let projection = ExplorerProjection(size:size,yaw:a,tilt:b,scale:scale)
                     ZStack {
-                        MetalPlot(samples:points,selected:selected,camera:SIMD4(Float(a),Float(b),Float(scale),1),theme:theme,mode:mode)
+                        MetalPlot(samples:points,selected:selected,camera:SIMD4(Float(a),Float(b),Float(scale),1),theme:theme,mode:mode,resolution:meshDetail)
                         Canvas { ctx,_ in
                             projection.annotate(&ctx,data:data,points:points,low:low,high:high,density:density,level:plane ? level : nil,selected:selected)
                         }
@@ -144,7 +157,7 @@ struct ExplorerPlot:View {
                         .frame(width:12).clipShape(Capsule())
                     Text(ExplorerData.number(low.z))
                 }.font(.caption.monospacedDigit()).padding(10).frame(width:100)
-            }.frame(height:490).background(Color.black)
+            }.frame(height:plotHeight).background(Color.black)
             HStack {
                 Text("Zoom")
                 Slider(value:$zoom,in:0.6...3)

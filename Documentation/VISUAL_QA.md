@@ -4,6 +4,8 @@ Run these checks on macOS with a test store. Keep captures local. The 2026-12-18
 
 | Area | What to check | Review observation |
 |---|---|---|
+| Contextual AI Analyst | Open from a synthetic analytical workspace and change scope or selected axes | The preview names the workspace, scope and selected context; no data is sent automatically. |
+| Research Canvas | Open on another display from a synthetic Study window | Check recorded points, matched count, independent rendering controls and shared scope; no duplicate store. |
 | 2027 Study | Launch before study begins; switch history, then review AI preview with synthetic records | Study empty state is honest; charts use observed points and scoped dates; external sharing is manual. |
 | Sleep reconciliation | Open Sleep & Recovery → Data quality & analysis | Coverage explains conflicts and the heatmap has a Conflict key. A separate automated test exercises overlapping intervals. |
 | Respiratory units | Compare Coverage and Respiratory | The disturbance rate uses events/h and is distinguished from CPAP AHI. |

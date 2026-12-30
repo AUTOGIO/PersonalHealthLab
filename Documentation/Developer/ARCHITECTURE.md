@@ -6,7 +6,11 @@ Updated 2026-12-21. Personal Health Lab keeps data and math apart from rendering
 
 `Analytics/StudyReview.swift` defines the persisted analytical study scope and computes deterministic selected-period summaries using the existing Accelerate statistics engine. It filters copies of the snapshot, never the stored records. January 1, 2027 is the inclusive start; All history preserves the original view. Hourly maps, provenance, ECG headers, analytical charts, CPAP/myAir, All Health Data and lab trends respect the scope, with full editable history retained in record-management screens. The study skips missing data and generated therapy nights.
 
-`Views/StudyDashboard.swift` uses native SwiftUI and Swift Charts for the review workspace and keeps Metal analysis in the existing 3D Explorer. AI Analyst prepares an aggregate report locally for explicit user review and clipboard handoff. It does not send an API request or embed credentials.
+`Views/StudyDashboard.swift` uses native SwiftUI and Swift Charts for the review workspace and keeps Metal analysis in the existing 3D Explorer. AI Analyst prepares an aggregate report locally for explicit user review and clipboard handoff. WorkspaceAIReview reuses the deterministic StudyReview engine with tab-specific metric sets and selected axes, handles ECG group/label summaries separately, prepares unit-separated laboratory summaries, and avoids values in administrative inventory reports. ContentView runs the packet preparation on a background task and shares the same AIReviewSheet with the Study home. It does not send an API request or embed credentials.
+
+## Companion research window
+
+The main ContentView publishes its existing snapshot, scope and feed status to AppState. ResearchCanvasWindow hosts a native window on another display; ResearchCanvasEvidence constructs three-way matched daily values and coverage from the shared snapshot, optionally adding separately labelled CPAP CSV and reviewed myAir series from existing local preferences. No second store or import scan is created. ExplorerPlot reuses MetalPlot; higher mesh resolutions are built asynchronously with SurfaceFit and installed only if their sample set and resolution still match. The AI review reuses WorkspaceAIReview with the selected axes.
 
 ## Data flow
 

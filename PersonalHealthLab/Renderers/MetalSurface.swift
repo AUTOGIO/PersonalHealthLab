@@ -122,6 +122,8 @@ final class SurfaceCanvas: MTKView {
     var samples = [SIMD3<Float>]()
     var buffer:MTLBuffer?
     var count = 0
+    var meshResolution = 0
+    var meshTask:Task<Void,Never>?
     var points = [SIMD4<Float>]()
     var camera = SIMD4<Float>(0.7,0.54,1.4,1)
     var wire = false
@@ -161,6 +163,7 @@ struct MetalPlot:NSViewRepresentable {
     let camera:SIMD4<Float>
     let theme:PlotTheme
     let mode:Int
+    var resolution:Int = 47
     func makeNSView(context:Context) -> SurfaceCanvas {
         let view = SurfaceCanvas(frame:.zero,device:SurfaceGPU.shared?.device)
         view.depthStencilPixelFormat = .depth32Float
@@ -170,11 +173,27 @@ struct MetalPlot:NSViewRepresentable {
         return view
     }
     func updateNSView(_ view:SurfaceCanvas,context:Context) {
-        if view.samples != samples {
+        let detail = min(95,max(15,resolution))
+        if view.samples != samples || view.meshResolution != detail {
+            view.meshTask?.cancel()
             view.samples = samples
-            let mesh = SurfaceFit.mesh(samples)
-            view.count = mesh.count
-            view.buffer = mesh.isEmpty ? nil : view.device?.makeBuffer(bytes:mesh,length:mesh.count*16)
+            view.meshResolution = detail
+            view.buffer = nil
+            view.count = 0
+            if detail <= 47 {
+                let mesh = SurfaceFit.mesh(samples,resolution:detail)
+                view.count = mesh.count
+                view.buffer = mesh.isEmpty ? nil : view.device?.makeBuffer(bytes:mesh,length:mesh.count*16)
+            } else {
+                let input = samples
+                view.meshTask = Task { [weak view] in
+                    let mesh = await Task.detached(priority:.userInitiated) { SurfaceFit.mesh(input,resolution:detail) }.value
+                    guard !Task.isCancelled,let view,view.samples==input,view.meshResolution==detail else {return}
+                    view.count=mesh.count
+                    view.buffer=mesh.isEmpty ? nil : view.device?.makeBuffer(bytes:mesh,length:mesh.count*16)
+                    view.needsDisplay=true
+                }
+            }
         }
         view.points = samples.enumerated().map { SIMD4($0.element,$0.offset == selected ? -3 : -2) }
         view.accent = SIMD4(theme.rgb,theme == .ocean ? 0 : 1)

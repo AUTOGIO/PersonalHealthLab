@@ -39,6 +39,7 @@ struct BiomarkerSeries: Identifiable {
 
 struct BiomarkerDashboard: View {
     var scope:StudyScope = .history
+    var onAISelection:((WorkspaceAISelection)->Void)? = nil
     @Environment(AppState.self) private var appState
     @Query(sort:\LabResult.collectedAt) private var results:[LabResult]
     @State private var order = LabOrder.load()
@@ -81,6 +82,8 @@ struct BiomarkerDashboard: View {
                 if visible.isEmpty { ContentUnavailableView("No matching results",systemImage:"magnifyingglass") }
             }
         }.padding(18).background(Color(red:0.02,green:0.04,blue:0.055))
+            .onAppear { onAISelection?(WorkspaceAISelection(workspace:.labs,period:period)) }
+            .onChange(of:period) { onAISelection?(WorkspaceAISelection(workspace:.labs,period:period)) }
     }
 }
 

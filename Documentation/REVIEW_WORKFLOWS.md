@@ -21,6 +21,14 @@ Open a recorded dashboard and choose **Data quality & analysis**. Start with cov
 | 13 Explorer | Select axes, rotate Points, then compare the fitted surface. | Click a white marker for the recorded combination. |
 | 14 Ingestion | Read supported records, inserted rows, duplicates and skipped types separately. | Run the unsupported inventory to identify unmapped units and types. |
 
+## Contextual AI Analyst
+
+Select AI Analyst in the toolbar from any workspace. The packet reflects the selected scope and relevant evidence; correlation and 3D use selected axes, ECG uses the selected recording group and labels, laboratory results are separated by component and unit, and administrative reviews include coverage or definitions only. Inspect it before copying; provider websites open without sending it.
+
+## Two-display research canvas
+
+Open Research Canvas from the primary window. Its evidence desk reports actual shared-date coverage, selected-day values and descriptive pairings. Use the existing Metal controls or 2D comparisons. The scope and timeframe are controlled by the main workspace; the canvas never creates a second import process.
+
 ## Study scope
 
 Select 2027 Study or All history from the app's Scope control. Earlier records remain intact; the study scope excludes them from charts, paired dates, rolling averages, baseline and copied daily tables. Missing values stay missing. The study's AI report presents selected-window observed-day summaries and descriptive shared-day counts; it is reviewed and explicitly copied by the owner.

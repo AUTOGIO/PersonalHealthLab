@@ -79,9 +79,9 @@ nonisolated struct StudyReview: Sendable {
     static let myAirUsage = "myAir usage"
     static let myAirEvents = "myAir events"
 
-    static func build(snapshot:HealthSnapshot, scope:StudyScope, timeframe:Timeframe, supplemental:[String:[String:Double]] = [:]) -> Self {
+    static func build(snapshot:HealthSnapshot, scope:StudyScope, timeframe:Timeframe, supplemental:[String:[String:Double]] = [:], selectedMetrics:[String]? = nil, selectedPairs:[(String,String)]? = nil, throughOverride:String? = nil) -> Self {
         let source = scope.snapshot(snapshot)
-        let definitions = [
+        let defaultDefinitions = [
             ("Sleep","Sleep","h","Apple Health · asleep duration"),
             ("Resting HR","Resting heart rate","bpm","Apple Health · recorded resting rate"),
             ("HRV","Heart rate variability","ms","Apple Health · SDNN"),
@@ -93,14 +93,27 @@ nonisolated struct StudyReview: Sendable {
             (myAirUsage,"myAir use","h","Reviewed myAir screenshots"),
             (myAirEvents,"myAir events","events/h","Reviewed myAir screenshots")
         ]
+        let additionalDefinitions = [
+            ("CPAP CSV pressure","CPAP pressure","cmH₂O","Imported CPAP CSV"),
+            ("CPAP CSV leak","CPAP leak","L/min","Imported CPAP CSV"),
+            ("myAir pressure","myAir pressure","cmH₂O","Reviewed myAir screenshots"),
+            ("myAir score","myAir score","points","Reviewed myAir screenshots"),
+            ("myAir seal points","myAir seal points","points","Reviewed myAir screenshots")
+        ]
+        let definitions = selectedMetrics.map { ids in
+            var seen = Set<String>()
+            return ids.filter { seen.insert($0).inserted }.map { id in
+                (defaultDefinitions+additionalDefinitions).first { $0.0 == id } ?? (id,id,source.unit(for:id),"Apple Health · daily aggregate")
+            }
+        } ?? defaultDefinitions
         var raw = [String:[String:Double]]()
         for (id,_,_,_) in definitions {
-            raw[id] = scope.filter(supplemental[id] ?? source.series[id] ?? [:]).filter {
-                $0.value.isFinite && Self.isDateKey($0.key)
+            raw[id] = scope.filter(supplemental[id] ?? source.series[id] ?? [:]).filter { row in
+                row.value.isFinite && Self.isDateKey(row.key) && (throughOverride.map { row.key <= $0 } ?? true)
             }
         }
         let dates = raw.values.flatMap { $0.keys }
-        let last = dates.max()
+        let last = throughOverride ?? dates.max()
         let first = dates.min()
         var lower = first
         if last != nil && scope == .study2027 { lower = StudyScope.firstDay }
@@ -123,7 +136,7 @@ nonisolated struct StudyReview: Sendable {
             return Metric(id:id,name:name,unit:source.seriesUnits?[id] ?? unit,source:origin,observations:visible,baseline:baseline)
         }
         func values(_ key:String) -> [String:Double] { metrics.first { $0.id == key }?.observations ?? [:] }
-        let pairs = [("Sleep","HRV"),("Sleep","Resting HR"),("Exercise","HRV"),(csvUsage,"Sleep"),(myAirUsage,"Sleep")].map { a,b in
+        let pairs = (selectedPairs ?? [("Sleep","HRV"),("Sleep","Resting HR"),("Exercise","HRV"),(csvUsage,"Sleep"),(myAirUsage,"Sleep")]).map { a,b in
             let pair = HealthStatistics.pearson(values(a),values(b))
             // A descriptive coefficient with fewer than 14 paired days stays hidden in this review.
             return Pair(name:a+" × "+b,count:pair.sharedDays,coefficient:pair.sharedDays >= 14 ? pair.r : nil)

@@ -22,7 +22,11 @@ Tests use synthetic fixtures only. Agents must not open real exports; see [AGENT
 
 The app starts at the 2027 Study, a focused native Swift Charts review of sleep, resting heart rate, HRV, exercise, respiratory measurements and separately sourced CPAP/myAir data. The persistent **Scope** control switches analytical views, ECG records, lab trends and daily-table exports between January 1, 2027 onward and **All history**. Data Ingestion and Blood Tests record management retain full history. No records are erased. Missing days remain absent; no synthetic data enters the study.
 
-**AI Analyst** previews a locally computed evidence report, with sample counts, units, coverage, and descriptive paired-day statistics. Copy only after reviewing it; Open ChatGPT or Open Claude opens the respective website without transmitting the report. The user chooses whether to paste it. No API key, external dependency, automatic network transfer or inference of medical conclusions.
+**AI Analyst** is available in every workspace and previews a locally computed, tab-aware evidence report, with sample counts, units, coverage, and descriptive paired-day statistics. Copy only after reviewing it; Open ChatGPT or Open Claude opens the respective website without transmitting the report. The user chooses whether to paste it. No API key, external dependency, automatic network transfer or inference of medical conclusions.
+
+## Dual-display Research Canvas
+
+Open **Research Canvas** from the primary window (⌘⇧R). The companion is placed on another available display and shares the main app's in-memory snapshot, current study/history scope and timeframe; it never starts another import or opens another data store. Choose three distinct recorded series, examine matched-day coverage, rotate the native Metal landscape, select a day and preview a contextual AI report. CPAP CSV and myAir series are kept separate. Mesh detail changes only fitted geometry; observed points are unchanged. Finer surfaces are computed off the main thread.
 
 ## Interactive terminal
 

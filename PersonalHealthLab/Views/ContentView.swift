@@ -14,6 +14,17 @@ struct ContentView: View {
     @AppStorage("showChartGuide") private var showGuide = true
     @AppStorage("studyScope-v1") private var studyScope:StudyScope = TestSession.isolated ? .history : .study2027
     @State private var testing = false
+    @State private var researchWindow = ResearchCanvasWindow()
+    @AppStorage("therapy-v1") private var analystTherapy = Data()
+    @AppStorage(ECGContextLabels.storageKey) private var analystECGLabels = Data()
+    @State private var analystSelection:WorkspaceAISelection?
+    @State private var analystReport:AnalystPresentation?
+    @State private var preparingAnalyst = false
+    private struct AnalystPresentation:Identifiable {
+        let id = UUID()
+        let title:String
+        let report:String
+    }
     private var hostedUnitTests:Bool {
         ProcessInfo.processInfo.environment["PHL_WORKSPACE"] == nil && Bundle.allBundles.contains(where: { $0.bundleURL.lastPathComponent == "PersonalHealthLabTests.xctest" })
     }
@@ -51,8 +62,13 @@ struct ContentView: View {
                 .inspectorColumnWidth(min: 280, ideal: 360, max: 440)
         }
         .sheet(isPresented:$testing) { ImportSandbox(percent:textPercent) }
+        .sheet(item:$analystReport) { item in AIReviewSheet(title:item.title,report:item.report) }
         .toolbar {
             ToolbarItemGroup(placement:.automatic) {
+                Button { openResearchCanvas() } label: { Label("Research Canvas",systemImage:"macwindow.on.rectangle") }
+                    .accessibilityIdentifier("open-research-canvas").help("Open the companion on your other display").keyboardShortcut("r",modifiers:[.command,.shift])
+                Button { prepareAnalyst() } label: { Label("AI Analyst",systemImage:"sparkles") }
+                    .disabled(preparingAnalyst).accessibilityIdentifier("workspace-ai-review").help("Prepare evidence for this workspace").keyboardShortcut("a",modifiers:[.command,.shift])
                 Toggle(isOn:$showGuide) { Label("Chart explanations",systemImage:"info.circle") }
                     .toggleStyle(.button).help("Show or hide chart explanations")
                 Menu {
@@ -112,20 +128,38 @@ struct ContentView: View {
                 feed.connect(url)
             }
         }
-        .onDisappear { feed.stop() }
+        .onDisappear { feed.stop(); appState.researchStatus = "Main workspace closed · last snapshot" }
+        .onChange(of:feed.revision) { publishResearch() }
+        .onChange(of:feed.status) { publishResearch() }
+        .onChange(of:studyScope) { publishResearch() }
         .task {
             // Unit tests own their data. Don't run real export scans alongside the importer benchmarks.
             if hostedUnitTests { return }
             feed.start(container: modelContext.container)
             appState.refreshViewportData(modelContainer: modelContext.container)
+            publishResearch()
+            if (ProcessInfo.processInfo.environment["PHL_RESEARCH_CANVAS"] == "1" && !TestSession.isolated) || (ProcessInfo.processInfo.environment["PHL_RESEARCH_CANVAS_TEST"] == "1" && TestSession.navigation) {
+                try? await Task.sleep(for:.milliseconds(500))
+                openResearchCanvas()
+            }
         }
+    }
+    private func publishResearch() {
+        appState.researchSnapshot=feed.snapshot
+        appState.researchScope=studyScope
+        appState.researchStatus=feed.status
+        appState.researchRevision=feed.revision
+    }
+    private func openResearchCanvas() {
+        publishResearch()
+        researchWindow.open(appState:appState)
     }
 
     @ViewBuilder
     private var detail: some View {
         switch appState.workspace {
         case .study:
-            StudyDashboard(snapshot:feed.snapshot ?? HealthSnapshot(series:[:],ecgs:[:]),scope:$studyScope,timeframe:appState.timeframe,feedStatus:feed.status)
+            StudyDashboard(snapshot:feed.snapshot ?? HealthSnapshot(series:[:],ecgs:[:]),scope:$studyScope,timeframe:appState.timeframe,feedStatus:feed.status,openResearchCanvas:{ openResearchCanvas() })
         case .overview where !useSnapshot && studyScope == .history:
             OverviewWorkspace()
         case .therapy:
@@ -136,20 +170,20 @@ struct ContentView: View {
                 if studyScope == .study2027 && scoped.series.isEmpty && appState.workspace != .ecg {
                     ContentUnavailableView("No observations in the 2027 study",systemImage:"calendar.badge.clock",description:Text("The study begins January 1. Choose All history in Scope to explore earlier records."))
                 } else {
-                    HealthTerminal(snapshot:scoped,page:appState.workspace,timeframe:appState.timeframe,scope:studyScope)
+                    HealthTerminal(snapshot:scoped,page:appState.workspace,timeframe:appState.timeframe,scope:studyScope,onAISelection:{ analystSelection = $0 })
                         .id(appState.workspace.rawValue + appState.timeframe.rawValue + studyScope.rawValue + String(feed.revision))
                 }
             } else {
                 ContentUnavailableView("No imported data yet", systemImage: "externaldrive", description: Text("Connect the export folder or import a file in Data Ingestion."))
             }
         case .labs:
-            BiomarkerDashboard(scope:studyScope).id(studyScope.rawValue)
+            BiomarkerDashboard(scope:studyScope,onAISelection:{ analystSelection = $0 }).id(studyScope.rawValue)
         case .blood:
             BloodTestsView(scope:studyScope)
         case .ingestion:
             DataIngestionWorkspace()
         case .alldata:
-            AllHealthDataView(timeframe:appState.timeframe,revision:feed.revision,scope:studyScope).id(studyScope.rawValue)
+            AllHealthDataView(timeframe:appState.timeframe,revision:feed.revision,scope:studyScope,onAISelection:{ analystSelection = $0 }).id(studyScope.rawValue)
         case .library:
             MetricLibraryView()
         case .settings:
@@ -183,6 +217,50 @@ struct ContentView: View {
                     Button("Start empty test session…") { testing = true }
                 }
             }.formStyle(.grouped)
+        }
+    }
+
+    private func prepareAnalyst() {
+        guard !preparingAnalyst else { return }
+        preparingAnalyst = true
+        let workspace = appState.workspace
+        let snapshot = feed.snapshot ?? HealthSnapshot(series:[:],ecgs:[:])
+        let scope = studyScope
+        let timeframe = appState.timeframe
+        let selection = workspace == .library ? WorkspaceAISelection(workspace:.library,definitionID:appState.selectedMetricID) : analystSelection
+        let synthetic = TestSession.isolated
+        let labels = ECGContextLabels.read(analystECGLabels)
+        var rows = [WorkspaceAIReview.LabRow]()
+        if workspace == .labs || workspace == .blood {
+            let records = (try? modelContext.fetch(FetchDescriptor<LabResult>())) ?? []
+            rows = records.compactMap { record in
+                guard let number = record.value,number.isFinite,[.verified,.unverifiedEntry,.recordedZero].contains(record.dataStatus),scope.includes(LocalDay.key(record.collectedAt)) else { return nil }
+                let component = String(record.analyte.split(separator:"|",maxSplits:1).last ?? "")
+                return WorkspaceAIReview.LabRow(name:component,unit:record.unit,day:LocalDay.key(record.collectedAt),value:number,verified:record.dataStatus != .unverifiedEntry)
+            }
+        }
+        var supplemental = [String:[String:Double]]()
+        if !synthetic && [.study,.overview,.sleep,.respiratory,.therapy].contains(workspace) {
+            let csv = (try? JSONDecoder().decode([String:[String:Double]].self,from:analystTherapy)) ?? [:]
+            supplemental[StudyReview.csvUsage] = csv["Usage"]
+            supplemental[StudyReview.csvEvents] = csv["AHI"]
+            supplemental["CPAP CSV pressure"] = csv["Pressure"]
+            supplemental["CPAP CSV leak"] = csv["Leak"]
+            for night in StudyNight.load() where night.recorded {
+                supplemental[StudyReview.myAirUsage,default:[:]][night.day] = night.values[0]/60
+                supplemental[StudyReview.myAirEvents,default:[:]][night.day] = night.values[1]
+                supplemental["myAir pressure",default:[:]][night.day] = night.values[2]
+                supplemental["myAir score",default:[:]][night.day] = night.values[8]
+                supplemental["myAir seal points",default:[:]][night.day] = night.values[5]
+            }
+        }
+        let packetRows = rows, therapy = supplemental
+        Task {
+            let report = await Task.detached(priority:.userInitiated) {
+                WorkspaceAIReview.report(workspace:workspace,snapshot:snapshot,scope:scope,timeframe:timeframe,selection:selection,supplemental:therapy,ecgContexts:labels,labs:packetRows,synthetic:synthetic)
+            }.value
+            preparingAnalyst = false
+            analystReport = AnalystPresentation(title:workspace.title,report:report)
         }
     }
 

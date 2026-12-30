@@ -29,6 +29,18 @@ Dashboard review, 2026-12-20. History of Phases 0 and 1: [Archive/PROJECT_HISTOR
 - External AI report is intentionally user-reviewed and copied to a provider manually; direct API integration is a separate future decision. No clinical inference.
 - Verification: full macOS arm64 test suite passed (120 Swift Testing cases, two XCTest import benchmarks and one visual-render test). Final branded synthetic visual render and dedicated UI test for the scope switch and AI report preview passed. Signed app installed and reopened in Study; existing export bookmark and import fingerprints retained.
 
+## Contextual AI Analyst (2026-12-30)
+
+- Owner requested one analyst across workspaces. Toolbar prepares a locally calculated evidence packet for the current tab using the study scope, relevant metrics, selected axes/ECG group where applicable and explicit source limitations. Labs separate components and units; administrative pages use metadata only. The preview and manual provider handoff are shared.
+- No raw ECG waveform, logged symptom text, clinical inference or automatic external data transfer.
+- Validated 125 Swift Testing cases plus three XCTest benchmark/visual cases, and two focused UI tests covering Study, ECG Studio and Correlation Matrix. Final build signed/verified, installed, and reopened in ECG Studio; existing scope and export bookmark retained.
+
+## Dual-display Research Canvas (2026-12-30)
+
+- Owner requested the useful Metal Playground controls and a stronger overall research workflow. Added a second native display window sharing scope and snapshot, axis presets, coverage, selected-day values, paired-date evidence and contextual AI review.
+- Finer mesh resolution uses a background calculation and retains observed points. No second database, data import, record edits, raw-data transfer or clinical inference.
+- Verified 127 Swift Testing cases and three XCTest benchmark/visual tests, plus a focused synthetic companion-window UI test. Inspected the actual synthetic live Metal canvas; improved AppKit sizing and added Fill Display. Final signed build installed and both study and research windows placed on separate ultrawide displays; Yabai remains running.
+
 ## Track A — MVP gate pending owner review
 
 - Surface and Wireframe clamp normalized heights and fade sparse regions. Points keeps the original markers. See the [technical report](../CHARTS_TECHNICAL_REPORT.md).

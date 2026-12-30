@@ -24,7 +24,7 @@ The new first workspace is **2027 Study**, with the owner-supplied navy Giovanni
 
 The study cards show latest recorded value, observed-day mean and coverage from the selected study window. Each metric includes a trailing 28-day personal mean before its latest recorded day only when at least seven observed days are available; this describes measurements, not a clinical range. A missing day breaks a line; no generated value fills it. CSV therapy and myAir screenshot measurements remain separate; only actual reviewed myAir nights appear. The relationship panel reports shared-day count and displays exploratory r at 14 or more paired dates; the richer Correlation Matrix and Metal 3D Explorer are still available.
 
-Choose **Preview AI review** to inspect a locally calculated evidence packet. It contains aggregate health summaries, not raw ECG waveforms, source identifiers, or personal identifiers. Use **Copy report**, and if desired open ChatGPT or Claude and paste the packet yourself. No network request sends your measurements automatically. The packet is descriptive only and does not diagnose.
+Choose **AI Analyst** in the toolbar (⌘⇧A) from any workspace, or **Preview AI review** on Study, to inspect a locally calculated evidence packet. Sleep, cardio, respiratory, training and therapy use relevant measured series; correlation and 3D use selected axes; ECG uses the chosen recording group and Watch label counts without raw waveforms or symptom text; lab and inventory reviews use scoped records, and administrative reviews omit measurement values. It contains aggregate health summaries, not raw ECG waveforms, source identifiers, or personal identifiers. Use **Copy report**, and if desired open ChatGPT or Claude and paste the packet yourself. No network request sends your measurements automatically. The packet is descriptive only and does not diagnose.
 
 ## 01 / Your first five minutes
 **Start with one question.** Did the app receive my latest measurements? Open **Overview Terminal**, leave **Terminal** on, select **30D**, and look at the **Through** date. Compare it with the date of the latest supported measurement in your export. The folder name alone cannot answer this question.
@@ -176,6 +176,10 @@ On a recorded dashboard, open **Data quality & analysis**.
 3. **Omit one X date.** Remove one pair from the comparison. The display keeps the original r and n beside the remaining r, n and difference. No stored sample is deleted.
 4. **Raw samples.** Pick a metric and a local day to list original observations before daily aggregation. Sleep lists intervals that intersect the noon-to-noon bucket.
 5. **Calendar notes.** Pick a date, type a note, then **Save**. A yellow rule can mark that day on recorded trends. A note cannot create an observation. Clear the text and save to remove it.
+
+### Research Canvas (second display)
+
+Choose **Research Canvas** on the Study home or in the main toolbar (⌘⇧R) to open a companion on another connected display; on one display it opens as a separate native window. Use **Fill display** to fit the companion to its current display. If a tiling window manager overrides layout, float or fit the individual windows on their respective displays without changing the global manager configuration. Use quick presets or select any three different recorded measurements. The canvas shares the primary app's scope and timeframe, matched observations, and live import status; it has no independent database. A day is shown only when all three axis values exist. The evidence desk displays per-axis coverage, selected-day measurements and descriptive same-day pair counts. Use the existing Metal rotation, density and baseline controls, 2D plots, or higher mesh detail (48, 72 or 96 vertices per axis). More detail changes the estimated geometry, never adds observations. The separate AI review uses the chosen axes, scope and period, with explicit preview before sharing.
 
 ### 3D Explorer
 

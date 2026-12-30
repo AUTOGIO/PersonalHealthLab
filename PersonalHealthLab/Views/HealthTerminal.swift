@@ -41,6 +41,7 @@ struct HealthTerminal: View {
     let page: Workspace
     let timeframe: Timeframe
     let scope:StudyScope
+    let onAISelection:((WorkspaceAISelection)->Void)?
     @State private var hour = 0
     @State private var inspected: String?
     @State private var showDetails = true
@@ -103,7 +104,8 @@ struct HealthTerminal: View {
         return f
     }()
     let dates: [String:Date]
-    init(snapshot:HealthSnapshot,page:Workspace,timeframe:Timeframe,scope:StudyScope = .history) {
+    init(snapshot:HealthSnapshot,page:Workspace,timeframe:Timeframe,scope:StudyScope = .history,onAISelection:((WorkspaceAISelection)->Void)? = nil) {
+        self.onAISelection = onAISelection
         self.scope = scope
         self.snapshot = snapshot
         self.page = page
@@ -175,6 +177,13 @@ struct HealthTerminal: View {
         .toolbar {
             Button { showDetails.toggle() } label: { Image(systemName:"sidebar.right") }.help("Metric Knowledge Inspector")
         }
+        .onAppear { publishAISelection() }
+        .onChange(of:selectedPair) { publishAISelection() }
+        .onChange(of:axes) { publishAISelection() }
+    }
+    private func publishAISelection() {
+        if page == .correlation { onAISelection?(WorkspaceAISelection(workspace:page,metrics:selectedPair)) }
+        if page == .space { onAISelection?(WorkspaceAISelection(workspace:page,metrics:axes)) }
     }
     private var knowledge: some View {
         VStack(alignment:.leading,spacing:14) {
@@ -258,7 +267,7 @@ struct HealthTerminal: View {
                     }
                 }
                 if page == .ecg {
-                    ECGPanel(snapshot:snapshot)
+                    ECGPanel(snapshot:snapshot,onAISelection:onAISelection)
                 } else {
                     Text(demo ? "Generated examples only • separate from recorded data" : page == .therapy ? "Nightly CPAP records • Drag to inspect" : "Through \(end.formatted(date:.abbreviated,time:.omitted)) • Daily means, exercise totals and sleep hours by wake day • Drag to inspect")
                         .foregroundStyle(.secondary)
@@ -855,6 +864,7 @@ private struct ECGPanel: View {
     }
 
     let snapshot: HealthSnapshot
+    var onAISelection:((WorkspaceAISelection)->Void)? = nil
     @AppStorage(ECGContextLabels.storageKey) private var contextData = Data()
     @State private var group:ECGRecordingContext? = nil
     @State private var selection:String?
@@ -950,7 +960,9 @@ private struct ECGPanel: View {
                     .foregroundStyle(.secondary)
             }
         }.panel()
-            .onChange(of:key) { offset = 0; time = nil }
+            .onAppear { onAISelection?(WorkspaceAISelection(workspace:.ecg,ecgGroup:group,ecgKey:key)) }
+            .onChange(of:key) { offset = 0; time = nil; onAISelection?(WorkspaceAISelection(workspace:.ecg,ecgGroup:group,ecgKey:key)) }
+            .onChange(of:group) { onAISelection?(WorkspaceAISelection(workspace:.ecg,ecgGroup:group,ecgKey:key)) }
             .confirmationDialog("Mark \(unlabelled.count) unlabelled recordings post-exercise?",isPresented:$confirmingBulk) {
                 Button("Mark as post-exercise") {
                     if let data = try? ECGContextLabels.updated(contextData,keys:unlabelled,context:.postExercise) { contextData = data }

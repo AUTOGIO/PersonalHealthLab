@@ -11,6 +11,7 @@ struct AllHealthDataView: View {
     /// Changes when the dashboard feed rebuilds, so new imports show up.
     let revision: Int
     var scope:StudyScope = .history
+    var onAISelection:((WorkspaceAISelection)->Void)? = nil
     @Environment(\.modelContext) private var modelContext
     @AppStorage("plotTheme") private var theme = PlotTheme.ocean
     @State private var summaries: [MetricSummary] = []
@@ -135,7 +136,9 @@ struct AllHealthDataView: View {
 
     private func loadDetail() async {
         detail = nil
-        guard let id = selection else { return }
+        guard let id = selection else { onAISelection?(WorkspaceAISelection(workspace:.alldata)); return }
+        let name = id == "sleepAnalysis" ? "Sleep" : StoreSnapshot.seriesNames[id] ?? MetricCatalog.displayName(id)
+        onAISelection?(WorkspaceAISelection(workspace:.alldata,metrics:[name]))
         let container = modelContext.container
         let calendar = Calendar.current
         let lower = scope.lowerBound

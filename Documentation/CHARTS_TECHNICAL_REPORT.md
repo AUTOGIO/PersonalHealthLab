@@ -63,6 +63,10 @@ Fewer than three shared days or zero variance produces an unavailable coefficien
 
 On the correlation terrain, X and Y are ordered metric indices and Z is r. Only valid cells contribute vertices to the input set. The diagonal can produce ridges because a varying series correlates perfectly with itself. Reordering the categories can change the surface shape without changing any coefficient. Use the matrix for exact values.
 
+### Research Canvas (dual display)
+
+The companion window reuses the Metal 3D Explorer and observed 2D charts on the same scoped snapshot. Mesh detail can use 48, 72 or 96 vertices per axis; higher-detail fitted meshes are computed on a background task and stale results are discarded. Observed input markers and exact selected-date values are unaffected; only geometry between points becomes finer.
+
 ### 3D Explorer and Metal surfaces
 
 Overview and Sleep use sleep hours, HRV and resting rate. Respiratory uses SpO₂, breaths/min and disturbances. The Explorer lets the user choose axes. Only dates present on all three axes contribute to a daily cloud. A scatter may therefore have more dates than the neighboring surface. The header ranges describe the individual series. The renderer normalizes the matched subset independently on each axis.

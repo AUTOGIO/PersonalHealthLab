@@ -9,12 +9,12 @@ struct StudyDashboard: View {
     let timeframe:Timeframe
     let feedStatus:String
     var renderWithoutScroll = false
+    var openResearchCanvas:(()->Void)? = nil
     @Environment(AppState.self) private var appState
     @AppStorage("therapy-v1") private var therapyData = Data()
     @State private var myAir = StudyNight.load()
     @State private var showingReport = false
     @State private var reportText = ""
-    @State private var copied = false
 
     private let ink = Color(red:0.22,green:0.93,blue:0.84)
     private let panel = Color(red:0.065,green:0.105,blue:0.15)
@@ -81,7 +81,6 @@ struct StudyDashboard: View {
                         Text("Review a prepared evidence packet with ChatGPT or Claude. Statistics are calculated on this Mac; AI receives only what you explicitly copy and share.").font(.callout).foregroundStyle(.secondary)
                         Button {
                             reportText = (TestSession.isolated ? "FAKE • SYNTHETIC SESSION\n" : "") + review.report
-                            copied = false
                             showingReport = true
                         } label: {
                             Label("Preview AI review",systemImage:"sparkles.rectangle.stack")
@@ -98,24 +97,7 @@ struct StudyDashboard: View {
         }
         .background(canvas)
         .sheet(isPresented:$showingReport) {
-            VStack(alignment:.leading,spacing:15) {
-                Label("Review before sharing",systemImage:"lock.shield").font(.title2.bold())
-                Text("This contains personal health summaries. Nothing has been transmitted. Copy only if you want to share with your chosen AI provider.").foregroundStyle(.secondary)
-                ScrollView { Text(reportText).font(.system(.body,design:.monospaced)).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading).padding() }
-                    .background(canvas,in:RoundedRectangle(cornerRadius:12))
-                HStack {
-                    Button("Copy report") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(reportText,forType:.string)
-                        copied = true
-                    }.buttonStyle(.borderedProminent).tint(ink)
-                    if copied { Label("Copied",systemImage:"checkmark.circle.fill").foregroundStyle(ink) }
-                    Button("Open ChatGPT") { NSWorkspace.shared.open(URL(string:"https://chatgpt.com/")!) }
-                    Button("Open Claude") { NSWorkspace.shared.open(URL(string:"https://claude.ai/")!) }
-                    Spacer()
-                    Button("Done") { showingReport = false }
-                }
-            }.padding(22).frame(minWidth:730,minHeight:500).foregroundStyle(Color.white).preferredColorScheme(.dark)
+            AIReviewSheet(title:"Study",report:reportText)
         }
     }
 
@@ -143,12 +125,15 @@ struct StudyDashboard: View {
                 }.padding(4).background(canvas.opacity(0.68),in:RoundedRectangle(cornerRadius:12))
                 Button {
                     reportText = (TestSession.isolated ? "FAKE • SYNTHETIC SESSION\n" : "") + review.report
-                    copied = false
                     showingReport = true
                 } label: {
                     Label("AI review",systemImage:"sparkles").font(.callout.weight(.semibold))
                 }.buttonStyle(.borderedProminent).tint(ink).disabled(!review.hasData)
                     .accessibilityIdentifier("study-ai-hero")
+                if let openResearchCanvas {
+                    Button(action:openResearchCanvas) { Label("Research Canvas",systemImage:"macwindow.on.rectangle").font(.callout.weight(.semibold)) }
+                        .buttonStyle(.bordered).accessibilityIdentifier("study-research-canvas")
+                }
                 Spacer()
             }
         }.padding(24)
