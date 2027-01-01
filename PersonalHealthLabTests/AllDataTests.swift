@@ -108,6 +108,22 @@ struct AllDataTests {
         #expect(ecg.details == ECGDetails(classification: "FAKE Label", symptoms: "FAKE symptom"))
     }
 
+    @Test func ecgContextIsOwnerEnteredAndStoredByRecording() throws {
+        let keys = ["synthetic-a","synthetic-b","synthetic-c"]
+        let empty = Data()
+        #expect(ECGContextLabels.filtered(keys,by:.resting,labels:ECGContextLabels.read(empty)).isEmpty)
+        let resting = try ECGContextLabels.updated(empty,keys:["synthetic-a"],context:.resting)
+        let exercise = try ECGContextLabels.updated(resting,keys:["synthetic-b"],context:.postExercise)
+        let labels = ECGContextLabels.read(exercise)
+        #expect(ECGContextLabels.filtered(keys,by:.resting,labels:labels) == ["synthetic-a"])
+        #expect(ECGContextLabels.filtered(keys,by:.postExercise,labels:labels) == ["synthetic-b"])
+        #expect(ECGContextLabels.filtered(keys,by:.unlabelled,labels:labels) == ["synthetic-c"])
+        #expect(ECGContextLabels.filtered(keys,by:nil,labels:labels) == keys.sorted(by:>))
+        let corrected = try ECGContextLabels.updated(exercise,keys:["synthetic-b"],context:.unlabelled)
+        #expect(ECGContextLabels.read(corrected) == ["synthetic-a":.resting])
+        #expect(ECGContextLabels.context("new-import",in:labels) == .unlabelled)
+    }
+
     @Test func ecgLabelCountsAreSortedByFrequency() {
         let details = ["a": ECGDetails(classification: "FAKE A", symptoms: ""),
                        "b": ECGDetails(classification: "FAKE B", symptoms: ""),

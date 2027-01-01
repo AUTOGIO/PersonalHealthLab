@@ -1,12 +1,12 @@
 #!/bin/zsh
-# Make the one-click "Health Lab Launcher.app" in ~/Applications.
+# Make the one-click "PersonalHealthLab Dev Build.app" in ~/Applications/my-apps.
 # Double-clicking it runs Scripts/build-and-launch from this checkout:
 # build the latest source, install it when it changed, and open it.
 # Run this again if the checkout moves.
 set -eu
 
 SCRIPTS=${0:A:h}
-TARGET="$HOME/Applications/Health Lab Launcher.app"
+TARGET="$HOME/Applications/my-apps/PersonalHealthLab Dev Build.app"
 SOURCE=$(/usr/bin/mktemp -t phl-launcher).applescript
 
 /bin/cat >"$SOURCE" <<EOF
@@ -26,6 +26,7 @@ on run
 end run
 EOF
 
+/bin/mkdir -p "$HOME/Applications/my-apps"
 /bin/rm -rf "$TARGET"
 /usr/bin/osacompile -o "$TARGET" "$SOURCE"
 /bin/rm -f "$SOURCE"

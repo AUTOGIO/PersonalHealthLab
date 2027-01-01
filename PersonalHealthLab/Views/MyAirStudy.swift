@@ -5,19 +5,53 @@ struct StudyNight: Decodable, Identifiable {
     let day: String
     let anchor: String
     let values: [Double]
+    /// Word myAir shows for the mask seal. Files prepared before the import existed have none.
+    var seal: String?
     var id: String { day }
     var recorded: Bool { day == anchor }
 
+    /// Isolated sessions write to a temporary file, never to the real one.
+    static let fileURL = TestSession.isolated
+        ? URL.temporaryDirectory.appending(path:"PHL-Test-myair-" + UUID().uuidString + ".json")
+        : URL.applicationSupportDirectory.appending(path:"myair-study.json")
+
+    static func decode(_ data:Data) -> [StudyNight]? {
+        guard let nights = try? JSONDecoder().decode([Self].self,from:data),
+              nights.allSatisfy({ $0.values.count == 9 }) else { return nil }
+        return nights
+    }
+
     static func load() -> [StudyNight] {
-        if TestSession.isolated {
+        if TestSession.isolated && !FileManager.default.fileExists(atPath:fileURL.path) {
             return [StudyNight(day:"2001-01-01",anchor:"2001-01-01",values:[240,2,8,2,40,15,4,4,63]),
                     StudyNight(day:"2001-01-02",anchor:"2001-01-01",values:[250,2,8,2,41,15,4,4,64])]
         }
-        let url = URL.applicationSupportDirectory.appending(path:"myair-study.json")
-        guard let data = try? Data(contentsOf:url),
-              let nights = try? JSONDecoder().decode([Self].self,from:data),
-              nights.allSatisfy({ $0.values.count == 9 }) else { return [] }
-        return nights
+        guard let data = try? Data(contentsOf:fileURL) else { return [] }
+        return decode(data) ?? []
+    }
+
+    /// The source word is optional; a missing value is never a seal assessment.
+    var sealDisplay: String {
+        let word = seal?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
+        return word.isEmpty ? "Unknown (not recorded)" : word
+    }
+
+    /// Inclusive calendar window ending on the last date in the study, not the last N rows.
+    static func inRange(_ nights:[StudyNight], days:Int?) -> [StudyNight] {
+        let ordered = nights.sorted { $0.day < $1.day }
+        guard let days else { return ordered }
+        guard days > 0, let end = ordered.last?.day else { return [] }
+        var calendar = Calendar(identifier:.gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT:0)!
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.locale = Locale(identifier:"en_US_POSIX")
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard let last = formatter.date(from:end), formatter.string(from:last) == end,
+              let first = calendar.date(byAdding:.day,value:1-days,to:last) else { return [] }
+        let start = formatter.string(from:first)
+        return ordered.filter { $0.day >= start && $0.day <= end }
     }
 
     func display(_ index:Int) -> String {
@@ -30,8 +64,13 @@ struct StudyNight: Decodable, Identifiable {
 
 struct MyAirStudy: View {
     let nights: [StudyNight]
+    /// Every saved night, so a week is complete even when the chosen range cuts it.
+    let all: [StudyNight]
     @State private var selected: Int?
     @Binding var fill: Bool
+    var allowFake = true
+    let delete: (String) -> Void
+    @State private var deleting: String?
     private let titles = ["Usage · hh:mm","Events/h","Pressure · cmH₂O","Mask on/off","Usage /70","Seal /20","Events /5","Mask /5","myAir /100"]
 
     var body: some View {
@@ -41,15 +80,18 @@ struct MyAirStudy: View {
         VStack(alignment:.leading,spacing:10) {
             HStack {
                 Text("myAir study").font(.title2.bold()).accessibilityIdentifier("source-therapy")
-                Toggle("Include FAKE nights",isOn:$fill).toggleStyle(.switch).accessibilityIdentifier("study-fill")
+                if allowFake { Toggle("Include FAKE nights",isOn:$fill).toggleStyle(.switch).accessibilityIdentifier("study-fill") }
                 Spacer()
                 Text("\(recorded.count) recorded • \(rows.count-recorded.count) FAKE").foregroundStyle(fill ? Color.orange : Color.mint).accessibilityIdentifier(fill ? "study-mixed" : "study-recorded")
             }
             Text(fill ? "Mint diamonds • myAir screenshots     Orange dots • FAKE within ±10% of the nearest screenshot. Study only. Leak unavailable." : "Mint diamonds • myAir screenshots only. Select a diamond or table row to inspect a night. Leak unavailable.").font(.callout)
             if let focus {
                 let night = rows[focus]
-                Text(night.day + (night.recorded ? "  •  myAir screenshot  •  Mask seal • Adjust" : "  •  FAKE  •  Based on " + night.anchor))
-                    .foregroundStyle(night.recorded ? Color.mint : Color.orange).font(.headline)
+                HStack {
+                    Text(night.day + (night.recorded ? "  •  myAir screenshot" + "  •  Mask seal • " + night.sealDisplay : "  •  FAKE  •  Based on " + night.anchor))
+                        .foregroundStyle(night.recorded ? Color.mint : Color.orange).font(.headline)
+                    if night.recorded { Button("Delete night…") { deleting = night.day } }
+                }
                 Text("Points   Usage \(night.display(4))/70    Seal \(night.display(5))/20    Events \(night.display(6))/5    Mask \(night.display(7))/5    Total \(night.display(8))/100")
                 ScrollView {
                     LazyVGrid(columns:[GridItem(.adaptive(minimum:310))],spacing:12) {
@@ -69,12 +111,13 @@ struct MyAirStudy: View {
                                     return guide + " Nights run left to right in display order. Mint diamonds mark source nights.\n\nSource nights only • " +
                                         GraphReading.stats(measurements,unit) +
                                         (extras > 0 ? "\n\(extras) orange FAKE nights are excluded from the summary." : "") +
-                                        "\n\nSelected • \(night.day) • " + (night.recorded ? "Source " : "FAKE ") + night.display(metric)
+                                        "\n\nSelected • \(night.day) • " + (night.recorded ? "Source " : "FAKE ") + night.display(metric) + "\n\n" + FeynmanNotes.metric(titles[metric])
                                 }
                                 graph(rows,metric,focus)
                             }.padding().background(.quaternary,in:RoundedRectangle(cornerRadius:12))
                         }
                     }
+                    summary(night,recorded)
                     LazyVStack {
                         ForEach(rows.indices.reversed(),id:\.self) { i in
                             let item = rows[i]
@@ -95,6 +138,31 @@ struct MyAirStudy: View {
                 Text("No screenshot nights in this range. Choose 30D or longer.")
             }
         }.frame(maxHeight:.infinity,alignment:.top).onChange(of:fill) { selected = nil }
+        .confirmationDialog("Delete the myAir night \(deleting ?? "")?",isPresented:Binding(get:{ deleting != nil },set:{ if !$0 { deleting = nil } }),presenting:deleting) { day in
+            Button("Delete night",role:.destructive) { delete(day) }
+        } message: { _ in
+            Text("FAKE nights based on it are removed too. The screenshot itself is not touched.")
+        }
+    }
+
+    private func summary(_ night:StudyNight,_ recorded:[StudyNight]) -> some View {
+        VStack(alignment:.leading,spacing:6) {
+            Text("Night summary  •  " + night.day).font(.headline)
+            if night.recorded {
+                ForEach(NightSummary.sentences(for:night,among:recorded),id:\.self) { Text($0) }
+                if let week = NightSummary.week(endingOn:night,among:all) {
+                    Text("Week ending on this night").font(.headline).padding(.top,6)
+                    Text(week)
+                }
+                Text("Describes the numbers myAir showed. Not medical advice.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("This is a generated FAKE night, so it has no summary. Select a mint diamond.").foregroundStyle(.orange)
+            }
+        }
+        .textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+        .padding().frame(maxWidth:.infinity,alignment:.leading)
+        .background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.vertical,6)
+        .accessibilityElement(children:.contain).accessibilityIdentifier("night-summary")
     }
 
     private func graph(_ rows:[StudyNight],_ metric:Int,_ focus:Int) -> some View {

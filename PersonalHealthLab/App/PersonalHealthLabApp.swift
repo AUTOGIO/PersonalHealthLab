@@ -54,6 +54,8 @@ struct WorkspaceCommands: Commands {
 
     var body: some Commands {
         CommandMenu("Workspace") {
+            Button("2027 Study") { appState.workspace = .study }
+            Divider()
             Button("Overview Terminal") { appState.workspace = .overview }
                 .keyboardShortcut("1", modifiers: .command)
             Button("Sleep & CPAP Lab") { appState.workspace = .sleep }

@@ -45,22 +45,18 @@ struct DashboardNavigationTests {
                 try #require(app.radioButtons["CPAP CSV"].firstMatch.exists)
                 let toggle = app.descendants(matching:.any)["study-fill"].firstMatch
                 try #require(toggle.waitForExistence(timeout:5))
-                try #require(app.staticTexts["study-mixed"].firstMatch.exists)
-                toggle.click()
-                try #require(app.staticTexts["study-recorded"].firstMatch.waitForExistence(timeout:5))
-                app.radioButtons["7D"].firstMatch.click()
-                #expect(app.staticTexts["study-recorded"].firstMatch.exists)
-                app.radioButtons["30D"].firstMatch.click()
+                try #require(app.staticTexts["study-recorded"].firstMatch.exists)
                 toggle.click()
                 try #require(app.staticTexts["study-mixed"].firstMatch.waitForExistence(timeout:5))
+                app.radioButtons["7D"].firstMatch.click()
+                #expect(app.staticTexts["study-mixed"].firstMatch.exists)
+                app.radioButtons["30D"].firstMatch.click()
+                toggle.click()
+                try #require(app.staticTexts["study-recorded"].firstMatch.waitForExistence(timeout:5))
                 app.radioButtons["CPAP CSV"].firstMatch.click()
+                try #require(app.staticTexts["No imported days"].firstMatch.exists)
             }
-            let fake = key == "therapy"
-            if fake { try #require(app.staticTexts["FAKE preview"].firstMatch.exists) }
-            if fake {
-                #expect(!app.staticTexts["No shared dates"].firstMatch.exists)
-            }
-            let source = fake ? "FAKE • RANDOM TEST DATA" : (key == "therapy" ? "CPAP  /  DAILY CSV" : "FAKE  /  SYNTHETIC SESSION")
+            let source = key == "therapy" ? "CPAP  /  DAILY CSV" : "FAKE  /  SYNTHETIC SESSION"
             #expect(app.staticTexts[source].firstMatch.exists || header.label.contains(source))
             if ProcessInfo.processInfo.environment["PHL_VISUAL_QA"] == "1" {
                 let folder = URL.temporaryDirectory.appending(path:"PHLVisualQA")

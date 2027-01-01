@@ -16,6 +16,7 @@ struct GraphExplanation: View {
     var body:some View {
         Button("Explain this graph") { showing = true }
             .controlSize(.small).buttonStyle(.bordered).tint(.cyan)
+            .accessibilityIdentifier("explain-" + title)
             .accessibilityHint("Describe " + title)
             .popover(isPresented:$showing) {
                 VStack(alignment:.leading,spacing:12) {
@@ -29,7 +30,7 @@ struct GraphExplanation: View {
                         Text(details()).accessibilityIdentifier("graph-reading").textSelection(.enabled).font(.body).lineSpacing(3)
                             .fixedSize(horizontal:false,vertical:true)
                             .frame(maxWidth:.infinity,alignment:.leading)
-                    }.frame(maxHeight:300)
+                    }.frame(maxHeight:420)
                 }.padding(18).frame(width:420).preferredColorScheme(.dark)
             }
     }
@@ -55,21 +56,22 @@ enum GraphReading {
         if let focus {
             text += "\n\(focus.formatted(date:.abbreviated,time:.omitted)) • " + (map[focus].map { number($0) + " " + resolved } ?? "no value")
         }
-        return text
+        return text + "\n\n" + FeynmanNotes.metric(name)
     }
     static func correlation(_ r:Double?,_ n:Int) -> String {
-        guard let r, r.isFinite else { return "\(n) pairs. A correlation needs at least three pairs and variation in both series." }
+        let note = "\n\n" + FeynmanNotes.chart(.correlation)
+        guard let r, r.isFinite else { return "\(n) pairs. A correlation needs at least three pairs and variation in both series." + note }
         let direction = r > 0 ? "Higher X tended to occur with higher Y." : r < 0 ? "Higher X tended to occur with lower Y." : "No linear association in these pairs."
-        return "\(n) pairs • Pearson r = \(number(r)). \(direction) Values near zero indicate little linear association. Association does not establish cause."
+        return "\(n) pairs • Pearson r = \(number(r)). \(direction) Values near zero indicate little linear association. Association does not establish cause." + note
     }
     static func surface(_ axes:[String],_ days:[Date],_ maps:[[Date:Double]], units:[String:String] = [:]) -> String {
         guard !days.isEmpty else {
-            return "No shared dates for " + axes.joined(separator:", ") + ". A point requires all three readings on the same day. Try a longer period or another combination."
+            return "No shared dates for " + axes.joined(separator:", ") + ". A point requires all three readings on the same day. Try a longer period or another combination.\n\n" + FeynmanNotes.chart(.landscape)
         }
         let lines = axes.indices.map { i in
             ["X","Y","Z"][i] + " • " + axes[i] + "\n" + stats(days.compactMap { maps[i][$0] }, units[axes[i]] ?? HealthSnapshot.units[axes[i]] ?? "")
         }
         let guide = days.count < 3 ? "Fewer than three matched days. Only points are available." : "On Metal, the mesh estimates between and beyond samples. Fading marks sparse regions. Switch to Points for inputs alone."
-        return "\(days.count) shared days. Each white point combines three values from one date. Height represents \(axes[2]).\n\n" + lines.joined(separator:"\n\n") + "\n\nAxes scale independently. " + guide
+        return "\(days.count) shared days. Each white point combines three values from one date. Height represents \(axes[2]).\n\n" + lines.joined(separator:"\n\n") + "\n\nAxes scale independently. " + guide + "\n\n" + FeynmanNotes.chart(.landscape)
     }
 }

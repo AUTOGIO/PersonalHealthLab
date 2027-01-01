@@ -56,7 +56,7 @@ import XCUIAutomation
                 app.descendants(matching:.any)["Terminal"].firstMatch.click()
                 try verify(app,"linked",["HRV SDNN","Resting heart rate","Sleep duration, HRV SDNN, resting heart rate"])
             default:
-                try verify(app,"preview",(1...23).map { "FAKE marker \($0)" })
+                try verify(app,"saved",["FAKE sample"])
             }
         }
     }

@@ -17,6 +17,7 @@ struct MetricInspector: View {
                         labeled("Sources", metric.sources.joined(separator: ", "))
                         labeled("Formula", metric.formula ?? "None")
                         labeled("Definition", metric.definition)
+                        labeled("In plain words", FeynmanNotes.metricID(metric.id))
                         labeled("Interpretation", metric.interpretationGuideline)
                         labeled("Limitations", metric.limitations)
                         labeled("Validation", metric.validationStatus.rawValue)

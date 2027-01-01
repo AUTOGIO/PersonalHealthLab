@@ -69,7 +69,7 @@ struct EvidencePanel: View {
                             Text("\(n)/\(count) · \(StoreSnapshot.coveragePercent(observed:n,days:count))%").monospacedDigit()
                         }
                         GraphExplanation(name + " coverage") {
-                            "\(n) of \(count) calendar days have a value for \(name) • \(StoreSnapshot.coveragePercent(observed:n,days:count))% rounded to the nearest whole percent. The remaining \(count-n) days lack a value. This bar counts days, not samples or hours. Preview values are excluded."
+                            "\(n) of \(count) calendar days have a value for \(name) • \(StoreSnapshot.coveragePercent(observed:n,days:count))% rounded to the nearest whole percent. The remaining \(count-n) days lack a value. This bar counts days, not samples or hours. Preview values are excluded.\n\n" + FeynmanNotes.metric(name)
                         }
                         ProgressView(value:Double(n)/Double(count))
                     }.padding(8)

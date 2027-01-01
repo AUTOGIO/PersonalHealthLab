@@ -27,3 +27,7 @@ xcodebuild -project PersonalHealthLab.xcodeproj -scheme PersonalHealthLab -desti
 ```
 xcodebuild -project PersonalHealthLab.xcodeproj -scheme PersonalHealthLab -destination 'platform=macOS,arch=arm64' -only-testing:PersonalHealthLabTests test
 ```
+
+## AI log
+
+Read `AI-LOG.md` before editing anything in this project, and append an entry to it when you finish: date, AI name, what you did, files changed, what you verified, next/parked items, and do-not-touch notes. Never put health values, raw health data, metrics, secrets, or credentials in `AI-LOG.md`.

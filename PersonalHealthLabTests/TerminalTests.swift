@@ -46,6 +46,7 @@ struct TerminalTests {
     @Test func demoSeriesAreIsolated() {
         #expect(Set(HealthSnapshot.examples.keys) == Set(["Usage","AHI","Pressure","Leak","Glucose","LDL","Ferritin","HbA1c"]))
         #expect(HealthSnapshot.examples.values.allSatisfy { $0.count == 90 && $0.allSatisfy(\.isFinite) })
+        #expect(HealthSnapshot.previews.values.allSatisfy { $0.count == 90 && $0.allSatisfy(\.isFinite) })
     }
 }
 

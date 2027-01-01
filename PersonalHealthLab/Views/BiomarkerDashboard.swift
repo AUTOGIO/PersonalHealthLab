@@ -38,18 +38,20 @@ struct BiomarkerSeries: Identifiable {
 }
 
 struct BiomarkerDashboard: View {
+    var scope:StudyScope = .history
+    var onAISelection:((WorkspaceAISelection)->Void)? = nil
     @Environment(AppState.self) private var appState
     @Query(sort:\LabResult.collectedAt) private var results:[LabResult]
     @State private var order = LabOrder.load()
     @State private var query = ""
-    @State private var previews = true
+    @State private var previews = false
     @State private var bars = false
     @State private var period: Timeframe = .all
     var body: some View {
-        let all = BiomarkerSeries.build(results,order:order?.blood ?? [])
+        let all = BiomarkerSeries.build(results.filter { scope.includes(LocalDay.key($0.collectedAt)) },order:order?.blood ?? [])
         let real = all.filter { !$0.fake }
         let visible = all.filter { series in
-            (previews || !series.fake) && (query.isEmpty || series.title.localizedStandardContains(query) || series.id.analyte.hasPrefix(query))
+            ((scope == .history && previews) || !series.fake) && (query.isEmpty || series.title.localizedStandardContains(query) || series.id.analyte.hasPrefix(query))
         }
         let latest = real.compactMap { $0.points.last?.date }.max()
         let start = period.dayCount.flatMap { count in latest.flatMap { Calendar.current.date(byAdding:.day,value:1-count,to:$0) } }
@@ -60,7 +62,7 @@ struct BiomarkerDashboard: View {
                 Spacer()
                 Button("Open Blood Tests") { appState.workspace = .blood }.buttonStyle(.borderedProminent)
             }
-            Text(real.isEmpty ? "No saved results yet. All previews are FAKE. Import or enter results in Blood Tests." : "\(real.count) saved series • \(all.count-real.count) tests without entries • Date ranges end at the latest collection.")
+            Text(real.isEmpty ? (previews ? "No saved results yet. All previews are FAKE. Import or enter results in Blood Tests." : "No saved results yet. Import or enter results in Blood Tests.") : "\(real.count) saved series • \(all.count-real.count) tests without entries • Date ranges end at the latest collection.")
                 .foregroundStyle(real.isEmpty ? Color.orange : .secondary)
             HStack {
                 TextField("Search by test or code",text:$query).textFieldStyle(.roundedBorder)
@@ -68,7 +70,7 @@ struct BiomarkerDashboard: View {
                     ForEach(Timeframe.allCases) { Text($0.rawValue).tag($0) }
                 }.labelsHidden().pickerStyle(.segmented).frame(width:245).disabled(real.isEmpty)
                 Toggle("Bars",isOn:$bars)
-                Toggle("Show FAKE previews",isOn:$previews).accessibilityIdentifier("show-fake")
+                if scope == .history { Toggle("Show FAKE previews",isOn:$previews).accessibilityIdentifier("show-fake") }
             }
             ScrollView {
                 LazyVGrid(columns:[GridItem(.adaptive(minimum:350),spacing:14)],spacing:14) {
@@ -80,6 +82,8 @@ struct BiomarkerDashboard: View {
                 if visible.isEmpty { ContentUnavailableView("No matching results",systemImage:"magnifyingglass") }
             }
         }.padding(18).background(Color(red:0.02,green:0.04,blue:0.055))
+            .onAppear { onAISelection?(WorkspaceAISelection(workspace:.labs,period:period)) }
+            .onChange(of:period) { onAISelection?(WorkspaceAISelection(workspace:.labs,period:period)) }
     }
 }
 
@@ -114,7 +118,7 @@ private struct BiomarkerCard:View {
                     let guide = series.fake ? "Dates and demo indices are simulated. They have no medical units." : "Each mark is one saved result for this component and unit. Read collection dates from left to right."
                     return guide + (bars ? " Compare bar heights." : " Lines connect visits. Intermediate dates have no measured value.") +
                         "\n\n" + GraphReading.stats(samples.map(\.value),series.id.unit) +
-                        "\n\nSelected • " + focus.date.formatted(date:.abbreviated,time:.omitted) + " • " + GraphReading.number(focus.value) + " " + series.id.unit
+                        "\n\nSelected • " + focus.date.formatted(date:.abbreviated,time:.omitted) + " • " + GraphReading.number(focus.value) + " " + series.id.unit + "\n\n" + FeynmanNotes.chart(.lab)
                 }
                 ChartGuide(series.fake ? "Example index only. Dates and values are simulated." : series.title + " by collection date in " + series.id.unit + ". Each mark is a saved result. Lines connect visits.")
                 Chart {

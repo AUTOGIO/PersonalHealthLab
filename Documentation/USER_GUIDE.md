@@ -18,6 +18,14 @@ This app stores and charts measurements on this Mac. It does not diagnose, class
 
 **Keyboard shortcuts.** ⌘1 Overview Terminal · ⌘2 Sleep & Recovery · ⌘3 Cardio & HRV · ⌘4 Correlation Matrix · ⌘5 Data Ingestion · ⌘I Metric Inspector · ⌘− / ⌘= text size · ⌘0 restore 100%.
 
+## 00 / 2027 Study
+
+The new first workspace is **2027 Study**, with the owner-supplied navy Giovannini Mare logo as its branded backdrop. Its persistent **Scope** selector defaults to January 1, 2027 onward. This is a view boundary, not a database reset. Before that date or until new records arrive, the study is correctly empty. Switch to **All history** for earlier exploratory readings and optional explicitly labeled FAKE practice previews; those previews are disabled in the actual study scope. The existing analytical workspaces, CPAP and ECG filters, biomarker trends and Excel daily table respect the selected scope. All Health Data filters by raw observation start; the sleep dashboard uses wake-day buckets. Blood Tests preserves the full editable record history while respecting Scope on its trend chart. Data Ingestion and Settings operate on the complete store.
+
+The study cards show latest recorded value, observed-day mean and coverage from the selected study window. Each metric includes a trailing 28-day personal mean before its latest recorded day only when at least seven observed days are available; this describes measurements, not a clinical range. A missing day breaks a line; no generated value fills it. CSV therapy and myAir screenshot measurements remain separate; only actual reviewed myAir nights appear. The relationship panel reports shared-day count and displays exploratory r at 14 or more paired dates; the richer Correlation Matrix and Metal 3D Explorer are still available.
+
+Choose **AI Analyst** in the toolbar (⌘⇧A) from any workspace, or **Preview AI review** on Study, to inspect a locally calculated evidence packet. Sleep, cardio, respiratory, training and therapy use relevant measured series; correlation and 3D use selected axes; ECG uses the chosen recording group and Watch label counts without raw waveforms or symptom text; lab and inventory reviews use scoped records, and administrative reviews omit measurement values. It contains aggregate health summaries, not raw ECG waveforms, source identifiers, or personal identifiers. Use **Copy report**, and if desired open ChatGPT or Claude and paste the packet yourself. No network request sends your measurements automatically. The packet is descriptive only and does not diagnose.
+
 ## 01 / Your first five minutes
 **Start with one question.** Did the app receive my latest measurements? Open **Overview Terminal**, leave **Terminal** on, select **30D**, and look at the **Through** date. Compare it with the date of the latest supported measurement in your export. The folder name alone cannot answer this question.
 
@@ -39,14 +47,14 @@ Think of a bookshelf, a summary card and a separate lab notebook. The bookshelf 
 | Original exports | Your files stay in the selected folder. The dashboard reads them without editing them. |
 | Local store | The SwiftData database. Connected exports and manual imports both land here. ECG samples are reread from the folder at launch. |
 | Data Ingestion | Manual imports and batch history persist in the same local store as connected exports. |
-| Preferences | Dashboard magnification and the read-only folder bookmark normally survive relaunch. macOS can require you to reconnect a moved folder. |
+| Preferences | Dashboard magnification, the study/history scope and the read-only folder bookmark normally survive relaunch. macOS can require you to reconnect a moved folder. |
 | Temporary session | The in-memory database is discarded on Start over, Done or quit. The selected XML file remains on disk. |
-| Viewing state | Expect the date range, cursor, camera position and selected workspace to reset. Random examples may change after relaunch. |
-| Outside the store | CPAP CSV nights, calendar notes, `lab-order.json` and `myair-study.json` stay until you clear them separately. |
+| Viewing state | Expect the date range, cursor, camera position and selected workspace to reset. |
+| Outside the store | CPAP CSV nights, calendar notes, `lab-order.json`, `myair-study.json` and ECG context labels stay until you clear them separately. |
 
 **One source.** The Terminal and Data Ingestion read the same store. A manual import shows up in the Terminal within a few seconds. Turning **Terminal** off shows the proof charts.
 
-**Backup.** Quit the app. Open **Settings → Reveal Store Folder**. Copy the containing folder with every companion file. Keep original exports, lab reports, CPAP CSVs, `lab-order.json` and `myair-study.json` as well. Calendar notes and lab intervals live in preferences.
+**Backup.** Quit the app. Open **Settings → Reveal Store Folder**. Copy the containing folder with every companion file. Keep original exports, lab reports, CPAP CSVs, `lab-order.json` and `myair-study.json` as well. Calendar notes, lab intervals and ECG context labels live in preferences.
 
 > Persistence is local. Keep a protected backup of the original exports. Disconnecting the folder stops future scans and leaves imported records in the store. It does not erase the database. To empty the store, use **Settings → Erase local store…**.
 
@@ -101,7 +109,7 @@ Example folder layout
 
 After an app update that adds record types, every export in the connected folder is imported once more. Records already stored are skipped, so nothing is counted twice.
 
-**Start over from a new export.** A new Apple Health export usually contains the full history still stored on the iPhone, not only readings from today. The dashboard’s first day is the earliest date in that export. Keep a backup of older folders if you still need them. Open **Settings → Erase local store…** and confirm. The app deletes imported records, saved lab results and import history, and disconnects the folder so an old `export.xml` is not imported again immediately. Put only the new unzipped folder in the parent directory, reconnect, then **Refresh now**. CPAP CSV nights, calendar notes, `lab-order.json` and `myair-study.json` stay until you clear them separately.
+**Start over from a new export.** For the 2027 research study, use Study scope instead of erasing the store. A new Apple Health export usually contains the full history still stored on the iPhone, not only readings from today. The dashboard’s first day is the earliest date in that export. Keep a backup of older folders if you still need them. Open **Settings → Erase local store…** and confirm. The app deletes imported records, saved lab results and import history, and disconnects the folder so an old `export.xml` is not imported again immediately. Put only the new unzipped folder in the parent directory, reconnect, then **Refresh now**. CPAP CSV nights, calendar notes, `lab-order.json`, `myair-study.json` and ECG context labels stay until you clear them separately.
 
 | Current route | Supported examples |
 | --- | --- |
@@ -109,7 +117,7 @@ After an app update that adds record types, every export in the connected folder
 | Manual XML import | Heart rate, resting HR, HRV, respiration, oxygen saturation, sleep, VO₂ max, sleeping breathing disturbances and sleeping wrist temperature. |
 | All Health Data | Every Apple Health record type in the store: steps, energy, distance, walking metrics, stand hours, audio exposure and the rest. Totals (steps, energy, distance, time) are summed per source and the largest source is shown, because iPhone and Watch often record the same steps. Other quantities show the daily mean. Category types show entries per day; idle stand hours are not counted. |
 | ECG Studio | The supplied Apple Health 512 Hz, µV CSV format, in the electrocardiograms subfolder. Each recording shows the label the Apple Watch ECG app wrote (for example Sinus Rhythm, High Heart Rate or Inconclusive) and any logged symptoms, with a count of each label. The app shows these labels unchanged and does not classify or interpret ECGs. |
-| Demo only | The CPAP CSV view uses generated examples until you import a CSV. The separate myAir study labels each night by source. Lab Biomarkers labels missing tests with FAKE previews. A missing-range trend can also show an individually labeled fake preview. |
+| Recorded data | The CPAP CSV view charts imported nights only. Empty charts stay blank until you import a CSV. The separate myAir study labels each night by source and opens on recorded nights. Lab Biomarkers shows saved results; turn on **Show FAKE previews** to see labeled illustrations for missing tests. A missing-range trend stays blank. |
 
 > Every stored type is listed in All Health Data and also appears on a Health Terminal dashboard. Sleeping wrist temperature is plotted under **More series** on Sleep & Recovery. A type with no days in the selected range stays hidden on that dashboard.
 
@@ -153,7 +161,7 @@ The explanations use descriptive statistics. A pattern across dates does not est
 
 ### Dashboard walkthrough
 
-**Overview Terminal.** Drag across the heart lines to compare values on a selected day. The CPAP card reads daily CSV data when present and labels examples otherwise. In the hourly map, each column is a date and each row is a local hour. Color shows average pulse. The lower stripe marks the sleep stage with the most recorded time in that hour. Blank space means missing data. Use **Any stored series** to chart a type that is not one of the six primary Overview metrics. Types that do not belong to Sleep, Cardio, Respiratory or Training appear under **More series**. Turn **Bars** on to draw the second series as bars. Turn **7-day mean** on to draw a white dashed line for a complete trailing week.
+**Overview Terminal.** Drag across the heart lines to compare values on a selected day. The CPAP card reads daily CSV data when present and stays blank otherwise. In the hourly map, each column is a date and each row is a local hour. Color shows average pulse. The lower stripe marks the sleep stage with the most recorded time in that hour. Blank space means missing data. Use **Any stored series** to chart a type that is not one of the six primary Overview metrics. Types that do not belong to Sleep, Cardio, Respiratory or Training appear under **More series**. Turn **Bars** on to draw the second series as bars. Turn **7-day mean** on to draw a white dashed line for a complete trailing week.
 
 **Sleep & Recovery, Cardio & HRV, Respiratory, Training & Recovery.** Compare the time series with a scatter plot or surface, then check the dated rows below. The primary charts stay in place. **More series** adds the other stored types for that page, such as wrist temperature on Sleep, walking metrics on Cardio, audio exposure on Respiratory, and steps or energy on Training. The dashboard uses daily means for many metrics, totals exercise minutes and merges overlapping sleep intervals. Sleep is grouped by local noon-to-noon periods. Cumulative types such as steps use the largest-source daily total. Manual heart charts can show individual observations instead.
 
@@ -168,6 +176,10 @@ On a recorded dashboard, open **Data quality & analysis**.
 3. **Omit one X date.** Remove one pair from the comparison. The display keeps the original r and n beside the remaining r, n and difference. No stored sample is deleted.
 4. **Raw samples.** Pick a metric and a local day to list original observations before daily aggregation. Sleep lists intervals that intersect the noon-to-noon bucket.
 5. **Calendar notes.** Pick a date, type a note, then **Save**. A yellow rule can mark that day on recorded trends. A note cannot create an observation. Clear the text and save to remove it.
+
+### Research Canvas (second display)
+
+Choose **Research Canvas** on the Study home or in the main toolbar (⌘⇧R) to open a companion on another connected display; on one display it opens as a separate native window. Use **Fill display** to fit the companion to its current display. If a tiling window manager overrides layout, float or fit the individual windows on their respective displays without changing the global manager configuration. Use quick presets or select any three different recorded measurements. The canvas shares the primary app's scope and timeframe, matched observations, and live import status; it has no independent database. A day is shown only when all three axis values exist. The evidence desk displays per-axis coverage, selected-day measurements and descriptive same-day pair counts. Use the existing Metal rotation, density and baseline controls, 2D plots, or higher mesh detail (48, 72 or 96 vertices per axis). More detail changes the estimated geometry, never adds observations. The separate AI review uses the chosen axes, scope and period, with explicit preview before sharing.
 
 ### 3D Explorer
 
@@ -184,9 +196,11 @@ Try **Sleep** on X, **HRV** on Y and **Resting HR** on Z, or choose any other st
 
 **Correlation Matrix.** Use the X and Y pickers to compare any two stored series, or select a cell in the six-series matrix (HRV, Sleep, Pulse, SpO₂, REM, Exercise). The number n counts dates with both measurements. Pearson r summarizes linear association from −1 to +1. It requires at least three paired dates and variation in both series. A dash is not a zero. Correlation does not establish cause. The matrix and terrain stay on those six series so the grid remains readable.
 
-**ECG Studio.** Pick a recording, move **Position**, adjust **Window**, and drag the trace to inspect time and voltage. The 3D view stacks one-second strips and uses every eighth sample. Use the 2D trace for individual samples. Open **Align candidate R peaks • full recording** only as an experimental overlay. Motion can create extra candidates. The app does not classify rhythm.
+**ECG Studio.** Select **All**, **Unlabelled**, **Resting**, or **Post-exercise** to filter recordings. Pick a recording and set **Recording context** to Resting or Post-exercise; only you can identify the measurement conditions. If every currently unlabelled recording was taken after exercise, use **Mark unlabelled recordings post-exercise…** and confirm. Imported recordings start Unlabelled. Context persists on this Mac by the ECG timestamp and never changes the ECG file or Apple Watch's rhythm label. The group filter also scopes the Apple Watch label counts.
 
-**CPAP Performance and Lab Biomarkers.** Practice rotation, selection and table reading. Use CPAP CSV for imported nightly measurements and myAir study for screenshot comparisons. Orange FAKE cards are generated. Lab Biomarkers uses saved blood results wherever available. Fake trend previews never enter the saved records or the recorded-data correlation matrix.
+Pick a recording, move **Position**, adjust **Window**, and drag the trace to inspect time and voltage. The 3D view stacks one-second strips and uses every eighth sample. Use the 2D trace for individual samples. Open **Align candidate R peaks • full recording** only as an experimental overlay. Motion can create extra candidates. The app does not classify rhythm.
+
+**CPAP Performance and Lab Biomarkers.** Practice rotation, selection and table reading. Use CPAP CSV for imported nightly measurements and myAir study for screenshot comparisons. Empty CPAP charts stay blank until a CSV is imported. Lab Biomarkers shows saved blood results. Turn on **Show FAKE previews** only if you want labeled illustrations for missing tests. Those illustrations never enter the saved records or the recorded-data correlation matrix.
 
 > Small experiment: if HRV exists on Monday and Tuesday, but sleep exists only on Tuesday and Wednesday, the pair has just one shared date. Both charts can have two points while the correlation stays blank.
 
@@ -206,11 +220,20 @@ In **CPAP Performance**, choose **Import CPAP CSV**. Confirm **Use CSV** only af
 
 ### CPAP Performance → myAir study
 
-This view appears when the app finds a local `myair-study.json` in Application Support. The file stays on this Mac. A fresh checkout opens the CSV dashboard unless a study file is present.
+This view appears when the app finds a local `myair-study.json` in Application Support. The file stays on this Mac. A fresh checkout opens the CSV dashboard until the first screenshot is saved.
 
-1. Choose **30D** to start. Each range ends on the last night in the study file. **ALL** includes the entire file.
-2. Turn **Include FAKE nights** off. Mint diamonds are values transcribed from screenshots. Read the recorded count above the charts. An empty range means there were no screenshots for those dates. Try a longer range.
-3. Select a mark or click a row below the charts. The vertical line, date, points summary and all nine readouts follow that night. The table lists the newest night first. The graphs run from oldest to newest.
+**Add nights from screenshots.**
+
+1. In **CPAP Performance**, choose **Import myAir screenshots…** and select up to 20 pictures of the myAir dashboard, one night each. Keep the date, the score rows and the pressure in the picture. Apple Vision reads them on this Mac.
+2. Compare every number with its picture and correct any mistake. An orange note appears when the four point scores do not add up to the total.
+3. Check the date. It is filled in only when myAir's own weekday and date are readable. If the date is covered or cropped, type the date myAir showed for that night as YYYY-MM-DD. Text typed over the picture is ignored.
+4. Tick **Reviewed** on each correct night, then choose **Save reviewed nights**. A night whose date or nine values are already saved is blocked.
+
+To fix a saved night, select it, choose **Delete night…** and import its screenshot again. FAKE nights based on it are removed too. The app stores the numbers and not the pictures, so keep the screenshots.
+
+1. Choose **30D** to start. Each range ends on the last night in the study file. **ALL** includes the entire file. Ranges count calendar days, not screenshot rows; missing nights stay missing.
+2. Leave **Include FAKE nights** off. That is the default. Mint diamonds are values transcribed from screenshots. Read the recorded count above the charts. An empty range means there were no screenshots for those dates. Try a longer range.
+3. Select a mark or click a row below the charts. The vertical line, date, points summary and all nine readouts follow that night. A mask-seal word that was not recorded is shown as Unknown (not recorded), separate from the seal points. The table lists the newest night first. The graphs run from oldest to newest.
 4. Turn **Include FAKE nights** on to practice with a continuous series. Orange dots represent generated nights. A selected FAKE night shows the date of the screenshot used to generate it. The switch keeps its setting across date ranges while the study remains open. Changing the range or filter resets the selection.
 
 | Graph | What to read |
@@ -225,12 +248,14 @@ This view appears when the app finds a local `myair-study.json` in Application S
 | Events /5 | Points awarded for the event rate. |
 | Mask /5 | Points awarded for mask on/off cycles. |
 
+**Night summary.** The box under the charts describes the selected night in fixed sentences: the score, where points were lost, and what myAir showed. With at least three other recorded nights in the range, it also compares the night with their average. **Week ending on this night** covers the seven calendar days up to the selected night, whatever range is chosen: how many nights were recorded, the average score, usage and events per hour, and the part that lost the most points. FAKE nights are never counted and have no summary. The text describes numbers. It does not explain causes or give medical advice.
+
 **Try this exercise.** With FAKE nights hidden, click two recorded rows in turn. Compare the four points cards before looking at the total. Then enable FAKE nights and select an orange dot. Check the source date in the heading.
 
 Generated values in this study vary by at most 10% from the closest screenshot. Small whole numbers can stay fixed because a one-unit change would exceed the limit. Switching to a different anchor can produce an abrupt step. These shapes demonstrate the interface and cannot establish a health trend. The study stays separate from CSV imports, Overview and recorded-data correlations.
 
 ## 06 / Blood tests and lab reports
-**Blood Tests** holds your ordered tests and saved results. **Lab Biomarkers** reads the same saved results. Choose ALL to see the entire history. Drag a graph to inspect values, switch to Bars, or turn off Show FAKE previews. Each component and unit has its own series. Missing tests use an orange FAKE illustration without medical units. Saving a result replaces that test’s preview.
+**Blood Tests** holds your ordered tests and saved results. **Lab Biomarkers** reads the same saved results. Choose ALL to see the entire history. Drag a graph to inspect values, switch to Bars, or turn on Show FAKE previews. Each component and unit has its own series. Missing tests stay hidden until that switch is on; then they use an orange FAKE illustration without medical units. Saving a result replaces that test’s preview.
 
 A request tells a lab what to measure. A report tells you what it measured. The date on the request is the order date. Use the actual specimen collection date when recording a result.
 
@@ -244,7 +269,7 @@ A request tells a lab what to measure. A report tells you what it measured. The 
 
 **Example with invented values.** If the report says 5,2 mmol/L but Vision suggests 52, change the value to 5,2 and confirm the unit before checking the row. Both comma and point mean a decimal separator. For a printed count of 150 000, enter 150000 without grouping marks.
 
-Practice the scan with **Personal Health Lab Practice.app** in `Practice`. That copy has its own local store, separate from the original app. Import `FAKE_Blood_Tests_23.pdf` under `Practice/Blood Tests`. Remove practice results with **Settings → Erase local store…**.
+The synthetic `FAKE_Blood_Tests_23.pdf` remains under `Practice/Blood Tests` for reference. Old Practice app bundles were removed from the project folder on 2027-01-01; do not import synthetic files into the real store.
 
 **Duplicates and privacy.** Only one result per test component and collection day is allowed. Use Edit on an existing entry to correct it. Reports are processed locally. The app saves reviewed measurements, not the PDF, photo or extracted page text. Keep your original reports for verification.
 
@@ -254,7 +279,7 @@ Practice the scan with **Personal Health Lab Practice.app** in `Practice`. That 
 2. Choose a test. For a panel such as Hemograma completo or Bilirrubinas total e frações, enter each component separately using the exact component name printed on the report.
 3. Select the collection date. Enter the numeric result and its unit exactly as reported. Use a decimal comma or point and omit thousands separators. Only exact, nonnegative numbers are supported. Leave qualified results such as <5 or >100 out of this numeric form.
 4. Click **Save result**. Use **Edit** on the history row to correct it. The app permits one entry per test component per calendar day.
-5. Select a component and unit under **Trend**. Drag across the chart to inspect the nearest recorded point. The chart covers all collection dates, independently of the dashboard timeframe.
+5. Select a component and unit under **Trend**. Drag across the chart to inspect the nearest recorded point. The chart covers collection dates in the selected Study scope, independently of the dashboard timeframe; the editable record history remains complete.
 
 **Example.** If the same report lists three bilirubin components, save three entries using their separate component names. On the next report, use the same spellings and units to continue each series. The app keeps different units separate. It does not convert them.
 
@@ -283,7 +308,7 @@ These examples use invented numbers. They show how to operate the app.
 | --- | --- |
 | Old Through date | Confirm the new export contains a supported measurement and that export.xml is one folder below the connected parent. A ZIP alone is insufficient. |
 | Refresh failed | Finish copying all files. Check that every matching folder contains a complete XML file and compatible ECG CSVs. Reconnect the folder and refresh. Records already imported stay in the store when an import fails. |
-| A FAKE chart appears | Select ALL and check recorded dates. A fake preview is excluded from real summaries. Import a daily CSV to replace the CPAP demo. Lab Biomarkers switches to saved results after entry. |
+| A FAKE chart appears | A synthetic test session labels its seeded records FAKE. Lab Biomarkers shows FAKE illustrations only when **Show FAKE previews** is on. myAir shows FAKE nights only when **Include FAKE nights** is on. Import a daily CSV to fill empty CPAP charts. |
 | Imported but no new point | Check Dup, Unsupported and Invalid. Check the time range: it ends at the last recorded day. |
 | Controls seem crowded | Click the percentage to restore 100%, expand the window or use Settings. Keyboard shortcuts are ⌘−, ⌘= and ⌘0. |
 | Folder asks to reconnect | macOS can drop a bookmark after a move. Choose **Connect personal_health_data folder…** again. Imported records stay in the store. |
@@ -312,3 +337,10 @@ Move the pointer over the plot itself. The **Metric sources** card appears at th
 Scatter axes fit the observed values and can start above zero. Check the tick labels before comparing two dashboards. A larger visual gap can reflect a narrower axis range.
 
 [Data quality, statistics, CPAP import and annotations](REVIEW_WORKFLOWS.md)
+
+## Doctor Report, global date range, disclaimer (2027-01-01)
+
+- **Doctor Report** (toolbar): scoped PDF with navy/gold cover, data window, coverage, descriptive summary, laboratory results in range, and optionally the latest ECG in range as a landscape pink-grid strip at 25 mm/s × 10 mm/mV with a 1 mV calibration pulse. Logged ECG symptoms are excluded unless explicitly opted in. The PDF is saved in the app container (`Documents/DoctorReports`) and revealed in Finder; **Print…** uses the system print panel, which also offers Save as PDF. It never exports the whole database.
+- **Global date range** (toolbar, beside Scope): All in scope, last 7/30/90/365 days, drill to last week/month, widen, or a custom From–Through range. It applies on top of the 2027 Study / All history scope in the main analytical workspaces, ECG, daily-table copy, Research Canvas snapshot, and Doctor Report.
+- **Disclaimer**: a dismissible "Not a diagnosis" banner appears above workspaces; dismissing hides it everywhere, a short footer remains in the sidebar, and **Settings → Disclaimer → Show disclaimer banner again** resets it.
+- The sidebar footer shows feed status, series/observed-day/ECG counts in the current scope+range.

@@ -38,18 +38,40 @@ nonisolated enum TherapyFile {
 
 struct TherapyDashboard:View {
     let timeframe:Timeframe
+    var scope:StudyScope = .history
     @State private var study = StudyNight.load()
     @State private var studying = true
-    @State private var includeFake = true
+    @State private var includeFake = false
     @AppStorage("therapy-v1") private var data = Data()
     @State private var picking = false
     @State private var confirming = false
     @State private var pending:Data?
     @State private var error = ""
+    @State private var pickingNights = false
+    @State private var nightURLs:[URL] = []
+    @State private var reviewingNights = false
+    @State private var nightMessage = ""
     var body:some View {
-        let series = (try? JSONDecoder().decode([String:[String:Double]].self,from:data)) ?? [:]
+        let series = ((try? JSONDecoder().decode([String:[String:Double]].self,from:data)) ?? [:]).mapValues { scope.filter($0) }.filter { !$0.value.isEmpty }
+        let scopedStudy = study.filter { scope.includes($0.day) && (scope == .history || $0.recorded) }
         VStack(alignment:.leading) {
             HStack {
+                Button("Import myAir screenshots…") { pickingNights = true }.accessibilityIdentifier("import-myair")
+                    .fileImporter(isPresented:$pickingNights,allowedContentTypes:[.image],allowsMultipleSelection:true) { result in
+                        nightMessage = ""
+                        guard case .success(let urls) = result else { nightMessage = "File selection failed."; return }
+                        guard !urls.isEmpty else { return }
+                        nightURLs = urls
+                        reviewingNights = true
+                    }
+                    .sheet(isPresented:$reviewingNights) {
+                        MyAirReview(urls:nightURLs,existing:study) { count in
+                            study = StudyNight.load()
+                            studying = true
+                            nightMessage = "Saved \(count) reviewed night(s) on this Mac."
+                        }
+                    }
+                if !nightMessage.isEmpty { Text(nightMessage).foregroundStyle(.mint) }
                 if !study.isEmpty {
                     Picker("View",selection:$studying) {
                         Text("myAir study").tag(true)
@@ -58,16 +80,26 @@ struct TherapyDashboard:View {
                 }
                 if !studying || study.isEmpty {
                     Button("Import CPAP CSV") { picking = true }
-                    Text(series.isEmpty ? "FAKE preview" : "\(series["Usage"]?.count ?? 0) imported days")
+                    Text(series.isEmpty ? "No imported days" : "\(series["Usage"]?.count ?? 0) imported days")
                     Text(error).foregroundStyle(.orange)
                 }
             }
             if studying && !study.isEmpty {
-                MyAirStudy(nights:Array(study.suffix(timeframe.dayCount ?? study.count)),fill:$includeFake).id(timeframe.rawValue)
+                MyAirStudy(nights:StudyNight.inRange(scopedStudy,days:timeframe.dayCount),all:scopedStudy,fill:$includeFake,allowFake:scope == .history) { day in
+                    do {
+                        try StudyNight.delete(day,from:StudyNight.fileURL)
+                        study = StudyNight.load()
+                        nightMessage = "Deleted \(day)."
+                    } catch { nightMessage = error.localizedDescription }
+                }.id(timeframe.rawValue + String(study.count))
             } else {
                 Text(TherapyFile.header).font(.caption.monospaced()).textSelection(.enabled)
-                HealthTerminal(snapshot:HealthSnapshot(series:series,ecgs:[:]),page:.therapy,timeframe:timeframe)
-                    .id(data).id(timeframe.rawValue)
+                if scope == .study2027 && series.isEmpty {
+                    ContentUnavailableView("No CPAP nights in the 2027 study",systemImage:"moon.zzz",description:Text("Import new nights or choose All history to see earlier records."))
+                } else {
+                    HealthTerminal(snapshot:HealthSnapshot(series:series,ecgs:[:]),page:.therapy,timeframe:timeframe,scope:scope)
+                        .id(data).id(timeframe.rawValue)
+                }
             }
         }.padding()
         .fileImporter(isPresented:$picking,allowedContentTypes:[.commaSeparatedText]) { result in

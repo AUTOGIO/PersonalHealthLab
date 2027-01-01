@@ -40,9 +40,13 @@ struct HealthTerminal: View {
     let snapshot: HealthSnapshot
     let page: Workspace
     let timeframe: Timeframe
+    let scope:StudyScope
+    let onAISelection:((WorkspaceAISelection)->Void)?
     @State private var hour = 0
     @State private var inspected: String?
     @State private var showDetails = true
+    @AppStorage("knowledgeInspectorWidth") private var inspectorWidth = 420.0
+    @State private var inspectorDragStart: Double?
     @State private var cursor: Date?
     @State private var size = 0.055
     @State private var selectedPair = ["HRV","Sleep"]
@@ -91,7 +95,8 @@ struct HealthTerminal: View {
     private var pickerNames: [String] {
         snapshot.series.keys.sorted()
     }
-    private var demo: Bool { (page == .therapy && snapshot.series.isEmpty) || page == .labs }
+    /// Charts use recorded snapshot and CSV values only. Generated examples stay unused.
+    private var demo: Bool { false }
     private static let formatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier:"en_US_POSIX")
@@ -99,7 +104,9 @@ struct HealthTerminal: View {
         return f
     }()
     let dates: [String:Date]
-    init(snapshot:HealthSnapshot,page:Workspace,timeframe:Timeframe) {
+    init(snapshot:HealthSnapshot,page:Workspace,timeframe:Timeframe,scope:StudyScope = .history,onAISelection:((WorkspaceAISelection)->Void)? = nil) {
+        self.onAISelection = onAISelection
+        self.scope = scope
         self.snapshot = snapshot
         self.page = page
         self.timeframe = timeframe
@@ -111,7 +118,7 @@ struct HealthTerminal: View {
     }
     private var end: Date { dates.values.max() ?? Calendar.current.startOfDay(for: .now) }
     private var start: Date {
-        Calendar.current.date(byAdding:.day,value:1-(timeframe.dayCount ?? 36500),to:end) ?? .distantPast
+        max(scope.lowerBound ?? .distantPast,Calendar.current.date(byAdding:.day,value:1-(timeframe.dayCount ?? 36500),to:end) ?? .distantPast)
     }
     private func origin(_ name:String, days:[Date]? = nil) -> String {
         if TherapyFile.names.contains(name) && !demo { return name + " • daily CPAP CSV" }
@@ -133,23 +140,17 @@ struct HealthTerminal: View {
     /// Daily values in the selected range, or every recorded day when `all` is true.
     private func values(_ name:String, all:Bool) -> [Date:Double] {
         var output = [Date:Double]()
-        if demo, let samples = HealthSnapshot.examples[name] {
-            for (i,v) in samples.prefix(timeframe.dayCount ?? 90).enumerated() {
-                if let d = Calendar.current.date(byAdding:.day,value: -i,to:end) { output[d] = v }
+        if page == .overview && TherapyFile.names.contains(name) {
+            let lower = start, upper = end
+            for (key,value) in therapy[name] ?? [:] {
+                if scope.includes(key), let day = Self.formatter.date(from:key), day >= lower && day <= upper { output[day] = value }
             }
-        } else {
-            if page == .overview && TherapyFile.names.contains(name) {
-                let lower = start, upper = end
-                for (key,value) in therapy[name] ?? [:] {
-                    if let day = Self.formatter.date(from:key), day >= lower && day <= upper { output[day] = value }
-                }
-                return output
-            }
-            let dates = self.dates
-            let start = self.start
-            for (key,v) in snapshot.series[name] ?? [:] {
-                if let d = dates[key], all || d >= start { output[d] = v }
-            }
+            return output
+        }
+        let dates = self.dates
+        let start = self.start
+        for (key,v) in snapshot.series[name] ?? [:] {
+            if let d = dates[key], all || d >= start { output[d] = v }
         }
         return output
     }
@@ -158,14 +159,31 @@ struct HealthTerminal: View {
             dashboard
             if showDetails {
                 Divider()
+                    .frame(width:8)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance:1)
+                        .onChanged { value in
+                            let start = inspectorDragStart ?? inspectorWidth
+                            if inspectorDragStart == nil { inspectorDragStart = start }
+                            inspectorWidth = min(640,max(300,start - value.translation.width))
+                        }
+                        .onEnded { _ in inspectorDragStart = nil })
+                    .help("Drag to resize the Metric Knowledge Inspector")
                 ScrollView { knowledge.padding(15) }
-                    .frame(width:234)
+                    .frame(width:min(640,max(300,inspectorWidth)))
                     .background(Color(red:0.045,green:0.059,blue:0.074))
             }
         }
         .toolbar {
             Button { showDetails.toggle() } label: { Image(systemName:"sidebar.right") }.help("Metric Knowledge Inspector")
         }
+        .onAppear { publishAISelection() }
+        .onChange(of:selectedPair) { publishAISelection() }
+        .onChange(of:axes) { publishAISelection() }
+    }
+    private func publishAISelection() {
+        if page == .correlation { onAISelection?(WorkspaceAISelection(workspace:page,metrics:selectedPair)) }
+        if page == .space { onAISelection?(WorkspaceAISelection(workspace:page,metrics:axes)) }
     }
     private var knowledge: some View {
         VStack(alignment:.leading,spacing:14) {
@@ -195,7 +213,7 @@ struct HealthTerminal: View {
                 Divider()
                 Text("Selected range").font(.headline).metricHover(origin(name))
                 Text((demo ? "Generated days" : "Observed days") + "  ·  \(map.count)")
-                if map.isEmpty { Text("No recorded samples. Fake previews are excluded.").foregroundStyle(.orange) }
+                if map.isEmpty { Text("No recorded samples in this range.").foregroundStyle(.orange) }
                 if let stats = HealthStatistics.summary(Array(map.values)) {
                     Text("Mean  ·  " + stats.mean.formatted(.number.precision(.fractionLength(2))) + " " + unit)
                     Text("Minimum  ·  " + stats.minimum.formatted(.number.precision(.fractionLength(2))))
@@ -249,7 +267,7 @@ struct HealthTerminal: View {
                     }
                 }
                 if page == .ecg {
-                    ECGPanel(snapshot:snapshot)
+                    ECGPanel(snapshot:snapshot,onAISelection:onAISelection)
                 } else {
                     Text(demo ? "Generated examples only • separate from recorded data" : page == .therapy ? "Nightly CPAP records • Drag to inspect" : "Through \(end.formatted(date:.abbreviated,time:.omitted)) • Daily means, exercise totals and sleep hours by wake day • Drag to inspect")
                         .foregroundStyle(.secondary)
@@ -281,7 +299,7 @@ struct HealthTerminal: View {
                         HStack(alignment:.top,spacing:12) {
                             VStack(spacing:12) {
                                 pairedTrend("HRV","Resting HR",fake:false)
-                                pairedTrend("AHI","Usage",fake:therapy.isEmpty)
+                                pairedTrend("AHI","Usage",fake:false)
                             }
                             cloud
                         }
@@ -456,7 +474,7 @@ struct HealthTerminal: View {
             GraphExplanation("Correlation terrain") {
                 let valid = points.map { Double($0.z) }
                 return "X and Y index " + matrix.joined(separator:", ") + ". Each white point is a matrix cell, including mirrored cells and self-comparisons.\n\n" +
-                    "Available cells • " + String(valid.count) + " of " + String(matrix.count * matrix.count) + " • r from " + (valid.min().map(GraphReading.number) ?? "—") + " to " + (valid.max().map(GraphReading.number) ?? "—") + "\n\nHeight shows Pearson correlation. Peaks on the diagonal compare metrics with themselves. The mesh between categories is illustrative. Select a cell below for exact shared-day counts."
+                    "Available cells • " + String(valid.count) + " of " + String(matrix.count * matrix.count) + " • r from " + (valid.min().map(GraphReading.number) ?? "—") + " to " + (valid.max().map(GraphReading.number) ?? "—") + "\n\nHeight shows Pearson correlation. Peaks on the diagonal compare metrics with themselves. The mesh between categories is illustrative. Select a cell below for exact shared-day counts.\n\n" + FeynmanNotes.chart(.terrain)
             }
             ChartGuide("Both horizontal axes index metrics. Height is their correlation. Only the matrix cells have measured pairings.")
             Text("X, Y  •  " + matrix.joined(separator:" · ")).font(.caption)
@@ -516,7 +534,7 @@ struct HealthTerminal: View {
                 let bpm = pulse.filter { visible.contains(String($0.key.prefix(10))) }
                 let hours = stages.keys.filter { visible.contains(String($0.prefix(10))) }.count
                 return "\(days.count) date columns • local hours run down from midnight. Warmer cells show higher hourly mean pulse.\n\nHourly pulse • " + GraphReading.stats(Array(bpm.values),"bpm") +
-                    "\n\n\(hours) hourly stage stripes show the longest stage in each hour. Yellow stripes show conflicting stage labels. Blank cells have no sample. Drag to inspect an hour."
+                    "\n\n\(hours) hourly stage stripes show the longest stage in each hour. Yellow stripes show conflicting stage labels. Blank cells have no sample. Drag to inspect an hour.\n\n" + FeynmanNotes.chart(.hourly)
             }
             Text("Local hour  /  Mean pulse · Cool to warm  /  Lower stripe · Longest sleep stage  /  Blank · No sample").foregroundStyle(.secondary)
             HStack {
@@ -621,30 +639,28 @@ struct HealthTerminal: View {
     }
     private func trend(_ name:String,_ original:Color) -> some View {
         let tint = theme == .ocean ? original : theme.ink
-        let actual = values(name)
-        let preview = actual.isEmpty && HealthSnapshot.previews[name] != nil
-        let map = preview ? exampleMap(HealthSnapshot.previews[name] ?? []) : actual
+        let map = values(name)
         let days = map.keys.sorted()
         let segments = segmentIDs(days)
-        let means = rolling && !preview && !demo ? ReviewMath.rolling(values(name,all:true)) : [:]
-        let dayNotes: [Date:String] = preview || demo ? [:] : notes
+        let means = rolling && !demo ? ReviewMath.rolling(values(name,all:true)) : [:]
+        let dayNotes: [Date:String] = demo ? [:] : notes
         let meanGroups = segmentIDs(means.keys.sorted())
-        let sourceTip = preview ? name + " • " + MetricOrigin.simulated : origin(name,days:days)
+        let sourceTip = origin(name,days:days)
         let focus = cursor.map { Calendar.current.startOfDay(for:$0) } ?? days.last ?? end
         return VStack(alignment:.leading,spacing:6) {
             HStack {
-                Button(((demo || preview) ? "FAKE · " : "") + name) { inspected = name }.buttonStyle(.plain).foregroundStyle(tint).metricHover(sourceTip)
+                Button((demo ? "FAKE · " : "") + name) { inspected = name }.buttonStyle(.plain).foregroundStyle(tint).metricHover(sourceTip)
                 Spacer()
                 Text((map[focus]?.formatted(.number.precision(.fractionLength(1))) ?? "—") + " " + snapshot.unit(for: name))
             }.font(.headline.monospacedDigit())
                 .metricHover(sourceTip)
             HStack {
-                Text(preview ? "FAKE • No recorded samples in range" : "\(focus.formatted(date:.abbreviated,time:.omitted))  /  \(days.count) days").font(.caption).foregroundStyle(preview ? Color.orange : .secondary)
+                Text("\(focus.formatted(date:.abbreviated,time:.omitted))  /  \(days.count) days").font(.caption).foregroundStyle(.secondary)
                 if let note = dayNotes[focus] {
                     Label(note,systemImage:"calendar").font(.caption).foregroundStyle(.yellow).help(note)
                 }
             }.lineLimit(1)
-            GraphExplanation(name,fake:demo || preview) {
+            GraphExplanation(name,fake:demo) {
                 let overlay = days.contains { means[$0] != nil } ? "\nThe dashed white line averages seven consecutive days. Statistics below use the daily values." : ""
                 return ChartGuide.metric(name, unit: snapshot.unit(for: name)) + (bars ? " Bar height shows the daily value." : " Gaps mark missing days.") + overlay +
                     "\n\n" + GraphReading.daily(name,map,focus, unit: snapshot.unit(for: name)) + "\n\n" + sourceTip
@@ -668,7 +684,7 @@ struct HealthTerminal: View {
                     }
                 }
                 if cursor != nil { RuleMark(x:.value("Day",focus)).foregroundStyle(.white.opacity(0.6)) }
-            }.chartXScale(domain:(timeframe == .all ? (demo ? (days.first ?? start) : (dates.values.min() ?? start)) : start)...end)
+            }.chartXScale(domain:(timeframe == .all ? (dates.values.min() ?? start) : start)...end)
                 .chartXSelection(value:$cursor).frame(height:136).metricHover(sourceTip)
                 .overlay { if days.isEmpty { Text("No observations in this range") } }
         }.panel()
@@ -812,6 +828,34 @@ struct ECGLabelSummary: View {
     }
 }
 
+/// Owner-entered context, separate from Apple Watch classification. Nothing is inferred.
+nonisolated enum ECGRecordingContext: String, CaseIterable, Codable, Sendable {
+    case unlabelled = "Unlabelled"
+    case resting = "Resting"
+    case postExercise = "Post-exercise"
+}
+
+nonisolated enum ECGContextLabels {
+    static let storageKey = "ecg-context-v1"
+    static func read(_ data:Data) -> [String:ECGRecordingContext] {
+        (try? JSONDecoder().decode([String:ECGRecordingContext].self,from:data)) ?? [:]
+    }
+    static func context(_ key:String,in labels:[String:ECGRecordingContext]) -> ECGRecordingContext {
+        labels[key] ?? .unlabelled
+    }
+    static func filtered(_ keys:[String], by group:ECGRecordingContext?, labels:[String:ECGRecordingContext]) -> [String] {
+        keys.sorted(by:>).filter { key in group.map { context(key,in:labels) == $0 } ?? true }
+    }
+    static func updated(_ data:Data, keys:[String], context:ECGRecordingContext) throws -> Data {
+        var labels = read(data)
+        for key in keys {
+            if context == .unlabelled { labels.removeValue(forKey:key) }
+            else { labels[key] = context }
+        }
+        return try JSONEncoder().encode(labels)
+    }
+}
+
 private struct ECGPanel: View {
     @AppStorage("plotTheme") private var theme = PlotTheme.ocean
     private func label(_ key:String) -> String {
@@ -820,7 +864,11 @@ private struct ECGPanel: View {
     }
 
     let snapshot: HealthSnapshot
-    @State private var index = 0
+    var onAISelection:((WorkspaceAISelection)->Void)? = nil
+    @AppStorage(ECGContextLabels.storageKey) private var contextData = Data()
+    @State private var group:ECGRecordingContext? = nil
+    @State private var selection:String?
+    @State private var confirmingBulk = false
     @State private var offset = 0.0
     @State private var seconds = 3.0
     @State private var time: Double?
@@ -829,21 +877,41 @@ private struct ECGPanel: View {
         var voltage:Double
     }
     var body: some View {
-        let keys = snapshot.ecgs.keys.sorted(by:>)
-        if keys.indices.contains(index), let samples = snapshot.ecgs[keys[index]], samples.count > 1 {
+        let labels = ECGContextLabels.read(contextData)
+        let available = Array(snapshot.ecgs.keys)
+        let keys = ECGContextLabels.filtered(available,by:group,labels:labels)
+        let unlabelled = ECGContextLabels.filtered(available,by:.unlabelled,labels:labels)
+        let key = selection.flatMap { keys.contains($0) ? $0 : nil } ?? keys.first
+        VStack(alignment:.leading,spacing:16) {
+            Picker("ECG group",selection:$group) {
+                Text("All").tag(nil as ECGRecordingContext?)
+                ForEach(ECGRecordingContext.allCases,id:\.self) { Text($0.rawValue).tag(Optional($0)) }
+            }.pickerStyle(.segmented).accessibilityIdentifier("ecg-context-filter")
+            Text("Recording context is entered by you, not inferred from heart rate or rhythm.").font(.caption).foregroundStyle(.secondary)
+            if !unlabelled.isEmpty {
+                Button("Mark unlabelled recordings post-exercise…") { confirmingBulk = true }
+                    .accessibilityIdentifier("ecg-context-bulk")
+            }
+            if let key, let samples = snapshot.ecgs[key], samples.count > 1 {
             let limit = max(0,samples.count-Int(seconds*512))
             let first = min(limit,Int(offset))
             let last = min(samples.count,first+Int(seconds*512))
             VStack(alignment:.leading,spacing:16) {
-                Picker("Lead I  /  \(keys.count) ECGs",selection:$index) {
-                    ForEach(keys.indices,id:\.self) { Text(keys[$0] + label(keys[$0])).tag($0) }
-                }.onChange(of:index) { offset = 0; time = nil }
+                Picker("Lead I  /  \(keys.count) ECGs",selection:Binding(get:{ key },set:{ selection = $0 })) {
+                    ForEach(keys,id:\.self) { Text($0 + label($0)).tag($0) }
+                }
+                Picker("Recording context",selection:Binding(
+                    get:{ ECGContextLabels.context(key,in:labels) },
+                    set:{ if let updated = try? ECGContextLabels.updated(contextData,keys:[key],context:$0) { contextData = updated } }
+                )) {
+                    ForEach(ECGRecordingContext.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented).accessibilityIdentifier("ecg-context-recording")
                 if let details = snapshot.ecgDetails, !details.isEmpty {
-                    ECGLabelSummary(details:details, selected:details[keys[index]])
+                    ECGLabelSummary(details:details.filter { keys.contains($0.key) }, selected:details[key])
                 }
                 Text("512 Hz  •  µV  /  Drag to inspect voltage").metricHover("Source: Apple Health Lead I ECG CSV. The surface uses every eighth voltage sample.")
                 GraphExplanation("Lead I voltage") {
-                    "Time runs left to right at 512 samples per second. Height is voltage. Drag to read a sample.\n\nWindow starts at " + GraphReading.number(Double(first)/512) + " s • " + GraphReading.stats(Array(samples[first..<last]),"µV")
+                    "Time runs left to right at 512 samples per second. Height is voltage. Drag to read a sample.\n\nWindow starts at " + GraphReading.number(Double(first)/512) + " s • " + GraphReading.stats(Array(samples[first..<last]),"µV") + "\n\n" + FeynmanNotes.chart(.ecg)
                 }
                 let trace = (first..<last).map { Sample(seconds:Double($0)/512,voltage:samples[$0]) }
                 Chart {
@@ -865,7 +933,7 @@ private struct ECGPanel: View {
                         SIMD3(Float((i-first)%512)/512,Float((i-first)/512),Float(samples[i]))
                     }
                     GraphExplanation("3D ECG strips") {
-                        "X measures seconds within each strip. Y counts consecutive one-second strips from the window start. Z shows voltage. Strips are independent of beat timing.\n\nEvery eighth sample from the visible window • " + GraphReading.stats(sequence.map { samples[$0] },"µV") + "\n\nWhite points are inputs. The mesh estimates between them. Use the original trace for full resolution."
+                        "X measures seconds within each strip. Y counts consecutive one-second strips from the window start. Z shows voltage. Strips are independent of beat timing.\n\nEvery eighth sample from the visible window • " + GraphReading.stats(sequence.map { samples[$0] },"µV") + "\n\nWhite points are inputs. The mesh estimates between them. Use the original trace for full resolution.\n\n" + FeynmanNotes.chart(.ecg)
                     }
                     SurfacePanel(provenance:"3D ECG • Apple Health Lead I CSV\nEvery eighth sample • stacked one-second strips • µV",samples:points,selected:time.map { (Int($0*512)-first)/8 })
                 } else {
@@ -873,19 +941,35 @@ private struct ECGPanel: View {
                 }
                 DisclosureGroup("Align candidate R peaks • full recording") { PeakOverlay(samples:samples) }
                 Text("ECG recording timeline").font(.headline)
-                ForEach(keys.indices,id:\.self) { i in
-                    Button { index = i } label: {
+                ForEach(keys,id:\.self) { row in
+                    Button { selection = row } label: {
                         HStack {
-                            Image(systemName:i == index ? "waveform.circle.fill" : "waveform.circle")
-                            Text(keys[i])
-                            Text(snapshot.ecgDetails?[keys[i]]?.classification ?? "")
-                                .foregroundStyle(ECGLabelSummary.tint(snapshot.ecgDetails?[keys[i]]?.classification ?? ""))
+                            Image(systemName:row == key ? "waveform.circle.fill" : "waveform.circle")
+                            Text(row)
+                            Text(ECGContextLabels.context(row,in:labels).rawValue).font(.caption)
+                            Text(snapshot.ecgDetails?[row]?.classification ?? "")
+                                .foregroundStyle(ECGLabelSummary.tint(snapshot.ecgDetails?[row]?.classification ?? ""))
                             Spacer()
-                            Text((Double(snapshot.ecgs[keys[i]]?.count ?? 0)/512).formatted(.number.precision(.fractionLength(1))) + " s")
+                            Text((Double(snapshot.ecgs[row]?.count ?? 0)/512).formatted(.number.precision(.fractionLength(1))) + " s")
                         }.contentShape(Rectangle())
-                    }.buttonStyle(.plain).foregroundStyle(i == index ? Color.mint : .secondary)
+                    }.buttonStyle(.plain).foregroundStyle(row == key ? Color.mint : .secondary)
                 }
-            }.panel()
-        } else { Text("No ECG recordings available") }
+            }
+            } else {
+                Text(available.isEmpty ? "No ECG recordings available" : "No ECG recordings in this group")
+                    .foregroundStyle(.secondary)
+            }
+        }.panel()
+            .onAppear { onAISelection?(WorkspaceAISelection(workspace:.ecg,ecgGroup:group,ecgKey:key)) }
+            .onChange(of:key) { offset = 0; time = nil; onAISelection?(WorkspaceAISelection(workspace:.ecg,ecgGroup:group,ecgKey:key)) }
+            .onChange(of:group) { onAISelection?(WorkspaceAISelection(workspace:.ecg,ecgGroup:group,ecgKey:key)) }
+            .confirmationDialog("Mark \(unlabelled.count) unlabelled recordings post-exercise?",isPresented:$confirmingBulk) {
+                Button("Mark as post-exercise") {
+                    if let data = try? ECGContextLabels.updated(contextData,keys:unlabelled,context:.postExercise) { contextData = data }
+                }
+                Button("Cancel",role:.cancel) {}
+            } message: {
+                Text("Only confirm if every unlabelled recording was taken after exercise. This changes context labels only, not the ECG files or Apple Watch labels.")
+            }
     }
 }

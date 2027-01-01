@@ -63,6 +63,36 @@ import Testing
         #expect(try reload() == [interval:"Sample interval"])
     }
 
+    @Test func syntheticStoreFolderRestoresFromBackup() throws {
+        let root = URL.temporaryDirectory.appending(path:UUID().uuidString)
+        let source = root.appending(path:"source")
+        let backup = root.appending(path:"backup")
+        let restored = root.appending(path:"restored")
+        let fm = FileManager.default
+        try fm.createDirectory(at:source,withIntermediateDirectories:true)
+        defer { try? fm.removeItem(at:root) }
+        func open(_ folder:URL) throws -> ModelContainer {
+            let schema = Schema(versionedSchema:HealthLabSchemaV1.self)
+            let config = ModelConfiguration(schema:schema,url:folder.appending(path:"test.store"),cloudKitDatabase:.none)
+            return try ModelContainer(for:schema,migrationPlan:HealthLabMigrationPlan.self,configurations:[config])
+        }
+        let date = SyntheticCalendar.anchor
+        do {
+            let container = try open(source)
+            container.mainContext.insert(LabResult(analyte:"backup-fixture",value:0,unit:"u",collectedAt:date,dataStatus:.recordedZero))
+            container.mainContext.insert(TherapySession(nightDate:date,usageMinutes:120,entryMethod:.manual,verifiedByUser:true,dataStatus:.verified))
+            try container.mainContext.save()
+        }
+        try fm.copyItem(at:source,to:backup)
+        try fm.copyItem(at:backup,to:restored)
+        let container = try open(restored)
+        let lab = try #require(try container.mainContext.fetch(FetchDescriptor<LabResult>()).first)
+        let therapy = try #require(try container.mainContext.fetch(FetchDescriptor<TherapySession>()).first)
+        #expect(lab.analyte == "backup-fixture" && lab.value == 0 && lab.dataStatus == .recordedZero)
+        #expect(lab.collectedAt == date && therapy.nightDate == date)
+        #expect(therapy.usageMinutes == 120 && therapy.pressureCmH2O == nil)
+    }
+
     @Test func modelsSurviveReopening() throws {
         let folder = URL.temporaryDirectory.appending(path:UUID().uuidString)
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
