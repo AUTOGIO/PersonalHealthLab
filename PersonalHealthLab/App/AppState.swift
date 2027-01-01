@@ -88,6 +88,7 @@ nonisolated enum DatasetFilter: String, CaseIterable, Identifiable, Hashable, Se
 final class AppState {
     var workspace: Workspace = Workspace(rawValue: ProcessInfo.processInfo.environment["PHL_WORKSPACE"] ?? "") ?? .study
     var timeframe: Timeframe = .thirtyDays
+    var globalRange: GlobalDateRange = .all
     var researchSnapshot:HealthSnapshot?
     var researchScope:StudyScope = TestSession.isolated ? .history : .study2027
     var researchStatus = "Waiting for the main workspace"

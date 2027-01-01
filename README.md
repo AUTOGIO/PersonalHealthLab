@@ -43,15 +43,19 @@ For launch testing, PHL_WORKSPACE selects an initial workspace by its Workspace 
 ## Project map
 
 - Open [PersonalHealthLab.xcodeproj](PersonalHealthLab.xcodeproj) in Xcode. The app, unit tests, UI tests and scripts have separate folders at the root.
-- Start with the [current user guide](Documentation/USER_GUIDE.md). The [archived HTML edition](Documentation/Archive/USER_GUIDE.html) describes an older workflow.
+- Start with the [current user guide](Documentation/USER_GUIDE.md).
 - See [project status](Documentation/Developer/PROJECT_STATUS.md), [plan](Documentation/Developer/MASTER_PROJECT_PLAN.md), [architecture](Documentation/Developer/ARCHITECTURE.md), [Apple references](Documentation/Developer/APPLE_DEVELOPER_REFERENCES.md) and [metric registry](METRIC_REGISTRY.md).
 
 ## Synthetic practice files
 
-- **Practice app** — Open [Personal Health Lab Practice.app](Practice/Personal%20Health%20Lab%20Practice.app). It uses its own sandbox store, separate from the original app. Import the [synthetic PDF](Practice/Blood%20Tests/FAKE_Blood_Tests_23.pdf) and the [six-record XML](Practice/Watch/FAKE_Watch_6_records.xml). Remove practice data with **Settings → Erase local store…**. The app bundle stays local.
+- Synthetic files only: the [synthetic PDF](Practice/Blood%20Tests/FAKE_Blood_Tests_23.pdf) and the [six-record XML](Practice/Watch/FAKE_Watch_6_records.xml). Old Practice app bundles were removed from the project folder on 2027-01-01 (recoverable in Trash); do not import synthetic files into the real store.
 
 ## Chart reference
 
 [Technical report on graphs and charts](Documentation/CHARTS_TECHNICAL_REPORT.md)
 
 [Data quality, statistics and new dashboard controls](Documentation/REVIEW_WORKFLOWS.md)
+
+## Doctor Report and global date range
+
+**Doctor Report** in the toolbar builds a scoped PDF (cover, coverage, descriptive summary, labs in range, optional latest ECG as a 25 mm/s × 10 mm/mV pink-grid strip with calibration pulse; symptoms opt-in only). PDFs save in the app container under `Documents/DoctorReports`; Print uses the system panel. The toolbar date-range menu (presets, custom, drill/widen) applies on top of Scope in the main analytical workspaces, ECG, daily-table copy, Research Canvas and Doctor Report. A dismissible disclaimer banner can be reset in Settings.

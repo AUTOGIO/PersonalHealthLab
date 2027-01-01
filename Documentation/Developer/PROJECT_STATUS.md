@@ -1,6 +1,6 @@
 # Project status
 
-Dashboard review, 2026-12-20. History of Phases 0 and 1: [Archive/PROJECT_HISTORY.md](../Archive/PROJECT_HISTORY.md). Track A visual checks from 2026-12-19 remain below.
+Dashboard review, 2026-12-20. Track A visual checks from 2026-12-19 remain below. Old archived docs and Practice app bundles were removed from the project folder on 2027-01-01 (recoverable in Trash).
 
 ## Current state
 
@@ -69,4 +69,8 @@ xcodebuild -project PersonalHealthLab.xcodeproj -scheme PersonalHealthLab -desti
 
 ### Retired snapshot workflow
 
-The [legacy generator](../Archive/dashboard_data.py) and [HTML guide](../Archive/USER_GUIDE.html) are archived together for historical reference. The generator writes the retired snapshot format and is outside the active workflow. Use the [current user guide](../USER_GUIDE.md) for the SwiftData pipeline.
+The legacy snapshot generator and archived guides were removed from the project folder on 2027-01-01. Use the [current user guide](../USER_GUIDE.md) for the SwiftData pipeline.
+
+## Phase 1 Health-Dashboard-inspired upgrade (2027-01-01)
+
+Implemented and installed as a Release build in `~/Applications/my-apps/PersonalHealthLab.app`: Doctor PDF + clinical ECG print (25 mm/s × 10 mm/mV, calibration pulse, scoped, symptoms opt-in), global date-range filter with drill/widen/custom on top of 2027 Study/All history, dismissible disclaimer banner + Settings reset + sidebar footer counts. Unit tests: 133 passed. Parked: readiness/index formula, cloud/local Ask, backup zip, Environment page, purge. Therapy/Labs/Blood/All-Data views still use scope + their own period controls; global range currently covers Study, terminal workspaces, ECG, daily table, Research Canvas, Doctor Report.

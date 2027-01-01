@@ -13,6 +13,12 @@ struct ContentView: View {
     @AppStorage("plotTheme") private var theme = PlotTheme.ocean
     @AppStorage("showChartGuide") private var showGuide = true
     @AppStorage("studyScope-v1") private var studyScope:StudyScope = TestSession.isolated ? .history : .study2027
+    @AppStorage(DisclaimerText.storageKey) private var disclaimerDismissed = false
+    @State private var doctorData: DoctorReportData?
+    @State private var showingDoctor = false
+    @State private var showingRange = false
+    @State private var rangeStart = Date()
+    @State private var rangeEnd = Date()
     @State private var testing = false
     @State private var researchWindow = ResearchCanvasWindow()
     @AppStorage("therapy-v1") private var analystTherapy = Data()
@@ -35,15 +41,19 @@ struct ContentView: View {
     var body: some View {
         @Bindable var appState = appState
         NavigationSplitView {
-            List(Workspace.allCases, selection: $appState.workspace) { workspace in
-                Label(workspace.title, systemImage: workspace.symbolName)
-                    .tag(workspace)
+            VStack(spacing: 0) {
+                List(Workspace.allCases, selection: $appState.workspace) { workspace in
+                    Label(workspace.title, systemImage: workspace.symbolName)
+                        .tag(workspace)
+                }
+                .listStyle(.sidebar)
+                Divider()
+                sidebarFooter
             }
-            .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
             .navigationTitle("Workspaces")
         } detail: {
-            ScaledWorkspace(percent:textPercent) { if !hostedUnitTests { detail } }
+            ScaledWorkspace(percent:textPercent) { if !hostedUnitTests { VStack(spacing:0) { DisclaimerBanner(); detail } } }
                 .tint(theme.ink)
                 .overlay {
                     GeometryReader { geo in
@@ -63,12 +73,15 @@ struct ContentView: View {
         }
         .sheet(isPresented:$testing) { ImportSandbox(percent:textPercent) }
         .sheet(item:$analystReport) { item in AIReviewSheet(title:item.title,report:item.report) }
+        .sheet(isPresented:$showingDoctor) { if let doctorData { DoctorReportSheet(data:doctorData) } }
         .toolbar {
             ToolbarItemGroup(placement:.automatic) {
                 Button { openResearchCanvas() } label: { Label("Research Canvas",systemImage:"macwindow.on.rectangle") }
                     .accessibilityIdentifier("open-research-canvas").help("Open the companion on your other display").keyboardShortcut("r",modifiers:[.command,.shift])
                 Button { prepareAnalyst() } label: { Label("AI Analyst",systemImage:"sparkles") }
                     .disabled(preparingAnalyst).accessibilityIdentifier("workspace-ai-review").help("Prepare evidence for this workspace").keyboardShortcut("a",modifiers:[.command,.shift])
+                Button { prepareDoctorReport() } label: { Label("Doctor Report",systemImage:"doc.richtext") }
+                    .accessibilityIdentifier("doctor-report").help("Scoped doctor PDF and ECG print")
                 Toggle(isOn:$showGuide) { Label("Chart explanations",systemImage:"info.circle") }
                     .toggleStyle(.button).help("Show or hide chart explanations")
                 Menu {
@@ -101,6 +114,36 @@ struct ContentView: View {
                 Picker("Scope",selection:$studyScope) {
                     ForEach(StudyScope.allCases,id:\.self) { Text($0.rawValue).tag($0) }
                 }.pickerStyle(.menu).accessibilityIdentifier("data-study-scope")
+                Menu(appState.globalRange.label) {
+                    Button("All in scope") { appState.globalRange = .all }
+                    Button("Last 7 days") { setRange(days:7) }
+                    Button("Last 30 days") { setRange(days:30) }
+                    Button("Last 90 days") { setRange(days:90) }
+                    Button("Last 365 days") { setRange(days:365) }
+                    Divider()
+                    Button("Drill: last week") { appState.globalRange = appState.globalRange.drilled(days:7, anchor:latestDay) }
+                    Button("Drill: last month") { appState.globalRange = appState.globalRange.drilled(days:30, anchor:latestDay) }
+                    Button("Widen by 30 days") { appState.globalRange = appState.globalRange.widened(days:30) }
+                    Divider()
+                    Button("Custom range…") { showingRange = true }
+                    if appState.globalRange.isActive { Button("Clear range") { appState.globalRange = .all } }
+                }
+                .accessibilityIdentifier("global-date-range")
+                .popover(isPresented:$showingRange) {
+                    VStack(alignment:.leading, spacing:12) {
+                        Text("Custom date range").font(.headline)
+                        DatePicker("From", selection:$rangeStart, displayedComponents:.date)
+                        DatePicker("Through", selection:$rangeEnd, displayedComponents:.date)
+                        HStack {
+                            Button("Apply") {
+                                let a = LocalDay.key(min(rangeStart,rangeEnd)), b = LocalDay.key(max(rangeStart,rangeEnd))
+                                appState.globalRange = GlobalDateRange(startDay:a, endDay:b)
+                                showingRange = false
+                            }
+                            Button("Cancel") { showingRange = false }
+                        }
+                    }.padding(16).frame(width:300)
+                }
                 Menu(feed.status) {
                     Button("Connect personal_health_data folder…") { feed.picking = true }
                     Button("Start empty test session…") { testing = true }
@@ -110,7 +153,7 @@ struct ContentView: View {
                         // user-selected files read-only, so the export goes to the clipboard.
                         guard let snapshot = feed.snapshot else { return }
                         NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(DailyTable.make(studyScope.snapshot(snapshot), decimal: Locale.current.decimalSeparator ?? "."), forType: .string)
+                        NSPasteboard.general.setString(DailyTable.make(appState.globalRange.snapshot(studyScope.snapshot(snapshot)), decimal: Locale.current.decimalSeparator ?? "."), forType: .string)
                     }
                     .disabled(feed.snapshot == nil)
                     if feed.folder != nil { Button("Disconnect folder") { feed.disconnect() } }
@@ -132,6 +175,7 @@ struct ContentView: View {
         .onChange(of:feed.revision) { publishResearch() }
         .onChange(of:feed.status) { publishResearch() }
         .onChange(of:studyScope) { publishResearch() }
+        .onChange(of:appState.globalRange) { publishResearch() }
         .task {
             // Unit tests own their data. Don't run real export scans alongside the importer benchmarks.
             if hostedUnitTests { return }
@@ -145,7 +189,7 @@ struct ContentView: View {
         }
     }
     private func publishResearch() {
-        appState.researchSnapshot=feed.snapshot
+        appState.researchSnapshot=feed.snapshot.map { appState.globalRange.snapshot($0) }
         appState.researchScope=studyScope
         appState.researchStatus=feed.status
         appState.researchRevision=feed.revision
@@ -159,19 +203,19 @@ struct ContentView: View {
     private var detail: some View {
         switch appState.workspace {
         case .study:
-            StudyDashboard(snapshot:feed.snapshot ?? HealthSnapshot(series:[:],ecgs:[:]),scope:$studyScope,timeframe:appState.timeframe,feedStatus:feed.status,openResearchCanvas:{ openResearchCanvas() })
+            StudyDashboard(snapshot:feed.snapshot.map { appState.globalRange.snapshot($0) } ?? HealthSnapshot(series:[:],ecgs:[:]),scope:$studyScope,timeframe:appState.timeframe,feedStatus:feed.status,openResearchCanvas:{ openResearchCanvas() })
         case .overview where !useSnapshot && studyScope == .history:
             OverviewWorkspace()
         case .therapy:
             TherapyDashboard(timeframe:appState.timeframe,scope:studyScope).id(studyScope.rawValue)
         case .overview, .sleep, .cardio, .correlation, .respiratory, .training, .ecg, .space:
             if let snapshot = feed.snapshot {
-                let scoped = studyScope.snapshot(snapshot)
+                let scoped = appState.globalRange.snapshot(studyScope.snapshot(snapshot))
                 if studyScope == .study2027 && scoped.series.isEmpty && appState.workspace != .ecg {
                     ContentUnavailableView("No observations in the 2027 study",systemImage:"calendar.badge.clock",description:Text("The study begins January 1. Choose All history in Scope to explore earlier records."))
                 } else {
                     HealthTerminal(snapshot:scoped,page:appState.workspace,timeframe:appState.timeframe,scope:studyScope,onAISelection:{ analystSelection = $0 })
-                        .id(appState.workspace.rawValue + appState.timeframe.rawValue + studyScope.rawValue + String(feed.revision))
+                        .id(appState.workspace.rawValue + appState.timeframe.rawValue + studyScope.rawValue + appState.globalRange.label + String(feed.revision))
                 }
             } else {
                 ContentUnavailableView("No imported data yet", systemImage: "externaldrive", description: Text("Connect the export folder or import a file in Data Ingestion."))
@@ -208,6 +252,13 @@ struct ContentView: View {
                 } message: {
                     Text("This cannot be undone from the app. Keep a backup of the original exports if you still need them.")
                 }
+                Section("Disclaimer") {
+                    Text(DisclaimerText.long)
+                    Button("Show disclaimer banner again") { disclaimerDismissed = false }
+                        .disabled(!disclaimerDismissed)
+                    Text(disclaimerDismissed ? "Banner dismissed everywhere. The short footer remains." : "Banner is showing.")
+                        .foregroundStyle(.secondary)
+                }
                 Section("Dashboard text size") {
                     Stepper("\(textPercent)%",value:$textPercent,in:80...150,step:10)
                     Button("Reset to 100%") { textPercent = 100 }
@@ -220,6 +271,77 @@ struct ContentView: View {
         }
     }
 
+
+    private var latestDay: String? {
+        feed.snapshot?.series.values.flatMap { $0.keys }.max()
+    }
+    private func setRange(days:Int) {
+        appState.globalRange = GlobalDateRange.last(days:days, anchor:latestDay)
+    }
+    private var sidebarFooter: some View {
+        let snapshot = feed.snapshot.map { appState.globalRange.snapshot(studyScope.snapshot($0)) }
+        let days = Set(snapshot?.series.values.flatMap { $0.keys } ?? []).count
+        return VStack(alignment:.leading, spacing:4) {
+            Text(feed.status).font(.caption).bold().lineLimit(2)
+            Text("\(snapshot?.series.count ?? 0) series · \(days) observed days · \(snapshot?.ecgs.count ?? 0) ECGs")
+                .font(.caption2).foregroundStyle(.secondary)
+            Text("\(studyScope.rawValue) · \(appState.globalRange.label)")
+                .font(.caption2).foregroundStyle(.secondary)
+            DisclaimerFooter()
+        }
+        .frame(maxWidth:.infinity, alignment:.leading)
+        .padding(10)
+    }
+    private func prepareDoctorReport() {
+        let snapshot = feed.snapshot ?? HealthSnapshot(series:[:],ecgs:[:])
+        let filtered = appState.globalRange.snapshot(snapshot)
+        let scoped = studyScope.snapshot(filtered)
+        var rows = [WorkspaceAIReview.LabRow]()
+        let records = (try? modelContext.fetch(FetchDescriptor<LabResult>())) ?? []
+        rows = records.compactMap { record in
+            guard let number = record.value, number.isFinite,
+                  [.verified,.unverifiedEntry,.recordedZero].contains(record.dataStatus),
+                  studyScope.includes(LocalDay.key(record.collectedAt)),
+                  appState.globalRange.includes(LocalDay.key(record.collectedAt)) else { return nil }
+            let component = String(record.analyte.split(separator:"|",maxSplits:1).last ?? "")
+            return WorkspaceAIReview.LabRow(name:component, unit:record.unit, day:LocalDay.key(record.collectedAt), value:number, verified:record.dataStatus != .unverifiedEntry)
+        }.sorted { $0.day < $1.day }
+        var supplemental = [String:[String:Double]]()
+        if !TestSession.isolated {
+            let csv = (try? JSONDecoder().decode([String:[String:Double]].self, from:analystTherapy)) ?? [:]
+            supplemental[StudyReview.csvUsage] = csv["Usage"]
+            supplemental[StudyReview.csvEvents] = csv["AHI"]
+            supplemental["CPAP CSV pressure"] = csv["Pressure"]
+            supplemental["CPAP CSV leak"] = csv["Leak"]
+            for night in StudyNight.load() where night.recorded {
+                supplemental[StudyReview.myAirUsage,default:[:]][night.day] = night.values[0]/60
+                supplemental[StudyReview.myAirEvents,default:[:]][night.day] = night.values[1]
+                supplemental["myAir pressure",default:[:]][night.day] = night.values[2]
+                supplemental["myAir score",default:[:]][night.day] = night.values[8]
+                supplemental["myAir seal points",default:[:]][night.day] = night.values[5]
+            }
+            supplemental = supplemental.mapValues { appState.globalRange.filter($0) }
+        }
+        let review = StudyReview.build(snapshot:filtered, scope:studyScope, timeframe:.all, supplemental:supplemental)
+        let ecgKey = scoped.ecgs.keys.max()
+        let labels = ECGContextLabels.read(analystECGLabels)
+        doctorData = DoctorReportData(
+            scopeLabel: studyScope.rawValue,
+            rangeLabel: appState.globalRange.label,
+            generated: Date(),
+            zone: scoped.dayZone ?? TimeZone.current.identifier,
+            review: review,
+            labs: rows,
+            ecgKey: ecgKey,
+            ecgSamples: ecgKey.flatMap { scoped.ecgs[$0] } ?? [],
+            ecgClassification: ecgKey.flatMap { scoped.ecgDetails?[$0]?.classification },
+            ecgSymptoms: ecgKey.flatMap { scoped.ecgDetails?[$0]?.symptoms },
+            ecgContext: ecgKey.map { ECGContextLabels.context($0, in:labels).rawValue },
+            seriesCount: scoped.series.count,
+            observedDays: Set(scoped.series.values.flatMap { $0.keys }).count,
+            ecgCount: scoped.ecgs.count)
+        showingDoctor = true
+    }
     private func prepareAnalyst() {
         guard !preparingAnalyst else { return }
         preparingAnalyst = true

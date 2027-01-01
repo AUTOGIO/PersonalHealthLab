@@ -269,7 +269,7 @@ A request tells a lab what to measure. A report tells you what it measured. The 
 
 **Example with invented values.** If the report says 5,2 mmol/L but Vision suggests 52, change the value to 5,2 and confirm the unit before checking the row. Both comma and point mean a decimal separator. For a printed count of 150 000, enter 150000 without grouping marks.
 
-Practice the scan with **Personal Health Lab Practice.app** in `Practice`. That copy has its own local store, separate from the original app. Import `FAKE_Blood_Tests_23.pdf` under `Practice/Blood Tests`. Remove practice results with **Settings → Erase local store…**.
+The synthetic `FAKE_Blood_Tests_23.pdf` remains under `Practice/Blood Tests` for reference. Old Practice app bundles were removed from the project folder on 2027-01-01; do not import synthetic files into the real store.
 
 **Duplicates and privacy.** Only one result per test component and collection day is allowed. Use Edit on an existing entry to correct it. Reports are processed locally. The app saves reviewed measurements, not the PDF, photo or extracted page text. Keep your original reports for verification.
 
@@ -337,3 +337,10 @@ Move the pointer over the plot itself. The **Metric sources** card appears at th
 Scatter axes fit the observed values and can start above zero. Check the tick labels before comparing two dashboards. A larger visual gap can reflect a narrower axis range.
 
 [Data quality, statistics, CPAP import and annotations](REVIEW_WORKFLOWS.md)
+
+## Doctor Report, global date range, disclaimer (2027-01-01)
+
+- **Doctor Report** (toolbar): scoped PDF with navy/gold cover, data window, coverage, descriptive summary, laboratory results in range, and optionally the latest ECG in range as a landscape pink-grid strip at 25 mm/s × 10 mm/mV with a 1 mV calibration pulse. Logged ECG symptoms are excluded unless explicitly opted in. The PDF is saved in the app container (`Documents/DoctorReports`) and revealed in Finder; **Print…** uses the system print panel, which also offers Save as PDF. It never exports the whole database.
+- **Global date range** (toolbar, beside Scope): All in scope, last 7/30/90/365 days, drill to last week/month, widen, or a custom From–Through range. It applies on top of the 2027 Study / All history scope in the main analytical workspaces, ECG, daily-table copy, Research Canvas snapshot, and Doctor Report.
+- **Disclaimer**: a dismissible "Not a diagnosis" banner appears above workspaces; dismissing hides it everywhere, a short footer remains in the sidebar, and **Settings → Disclaimer → Show disclaimer banner again** resets it.
+- The sidebar footer shows feed status, series/observed-day/ECG counts in the current scope+range.
